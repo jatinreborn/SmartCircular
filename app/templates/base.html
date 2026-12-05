@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}SmartCircular{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body class="{% if current_user.is_authenticated and current_user.is_admin %}admin-theme{% elif current_user.is_authenticated %}student-theme{% endif %}">
+{% if current_user.is_authenticated %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('student.dashboard') }}"><span class="brand-mark">SC</span><span>Smart<span>Circular</span></span></a>
+      <p class="sidebar-label">{{ 'Administration' if current_user.is_admin else 'Student space' }}</p>
+      <nav>
+      {% if current_user.is_admin %}
+        <a href="{{ url_for('admin.dashboard') }}"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+        <a href="{{ url_for('admin.upload_circular') }}"><i data-lucide="upload"></i>Upload circular</a>
+        <a href="{{ url_for('admin.circulars') }}"><i data-lucide="files"></i>Circular management</a>
+        <a href="{{ url_for('admin.students') }}"><i data-lucide="users"></i>Students</a>
+        <a href="{{ url_for('admin.activity') }}"><i data-lucide="history"></i>Activity log</a>
+        <a href="{{ url_for('admin.settings') }}"><i data-lucide="settings-2"></i>Settings</a>
+      {% else %}
+        <a href="{{ url_for('student.dashboard') }}"><i data-lucide="home"></i>Overview</a>
+        <a href="{{ url_for('student.circulars') }}"><i data-lucide="bell"></i>My circulars</a>
+        <a href="{{ url_for('student.tasks') }}"><i data-lucide="check-square"></i>Action items</a>
+        <a href="{{ url_for('student.profile') }}"><i data-lucide="user-round"></i>My profile</a>
+      {% endif %}
+      </nav>
+      <form action="{{ url_for('auth.logout') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button><i data-lucide="log-out"></i>Sign out</button></form>
+    </aside>
+    <main class="main"><header class="topbar"><button class="mobile-menu" aria-label="Toggle menu"><i data-lucide="menu"></i></button><div></div><div class="user-chip"><span class="avatar">{{ current_user.email[0]|upper }}</span><span><strong>{{ current_user.student_profile.full_name if current_user.role == 'student' else 'Administrator' }}</strong><small>{{ current_user.email }}</small></span></div></header>
+{% else %}
+    <main class="public-main">
+{% endif %}
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}"><span>{{ message }}</span><button type="button" aria-label="Close">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+{% if current_user.is_authenticated %}</div>{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body></html>

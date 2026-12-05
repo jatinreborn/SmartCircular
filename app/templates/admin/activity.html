@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block title %}Activity log · SmartCircular{% endblock %}{% block content %}
+<div class="page-head"><div><p class="eyebrow">AUDIT TRAIL</p><h1>Activity log</h1><p>Recent administrator and workflow events.</p></div></div><section class="panel"><div class="timeline">{% for item in entries %}<article><span class="timeline-dot"></span><div><strong>{{ item.action|replace('_',' ')|title }}</strong><p>{{ item.entity_type|title }} #{{ item.entity_id or '—' }}{% if item.details %} · {{ item.details }}{% endif %}</p><small>{{ item.timestamp.strftime('%d %b %Y, %I:%M %p') }} · {{ item.user.email if item.user else 'System' }}</small></div></article>{% else %}<div class="empty">No events have been recorded.</div>{% endfor %}</div></section>
+{% endblock %}

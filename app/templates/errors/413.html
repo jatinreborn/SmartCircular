@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="error-page"><i data-lucide="file-warning"></i><h1>File too large</h1><p>Choose a file within the configured upload size limit.</p><a class="button primary" href="{{ url_for('admin.upload_circular') }}">Try another file</a></section>{% endblock %}
