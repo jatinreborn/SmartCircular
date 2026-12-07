@@ -44,7 +44,7 @@ DOCUMENT_TERMS = {
 ACTION_WORDS = ("submit", "apply", "register", "upload", "fill", "complete", "attend", "bring", "report")
 MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 DATE_PATTERN = re.compile(
-    rf"\\b(?:\\d{{1,2}}[/-]\\d{{1,2}}[/-]\\d{{2,4}}|\\d{{1,2}}\\s+{MONTH}[, ]+\\d{{2,4}})\\b",
+    rf"\b(?:\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}|\d{{1,2}}\s+{MONTH}[, ]+\d{{2,4}})\b",
     re.I,
 )
 
@@ -78,14 +78,14 @@ def extract_candidates(text: str) -> StructuredExtraction:
 
     branches = [
         branch for branch, aliases in BRANCH_ALIASES.items()
-        if any(re.search(rf"\\b{re.escape(alias)}\\b", clean, re.I) for alias in aliases)
+        if any(re.search(rf"\b{re.escape(alias)}\b", clean, re.I) for alias in aliases)
     ]
 
     semesters = sorted({int(value) for value in re.findall(
-        r"\\b(?:semester|sem)\\s*(\\d)\\b", clean, re.I
+        r"\b(?:semester|sem)\s*(\d)\b", clean, re.I
     )})
     for start, end in re.findall(
-        r"\\b(?:semester|sem)\\s*(\\d)\\s*(?:to|-|–)\\s*(\\d)\\b", clean, re.I
+        r"\b(?:semester|sem)\s*(\d)\s*(?:to|-|–)\s*(\d)\b", clean, re.I
     ):
         semesters = sorted(set(semesters).union(range(int(start), int(end) + 1)))
 
@@ -93,7 +93,7 @@ def extract_candidates(text: str) -> StructuredExtraction:
     exclusions = _unique_strings([
         unit.strip() for unit in units
         if re.search(
-            r"\\b(?:not eligible|excluding|except|other than|not open to|ineligible|not applicable to|shall not apply)\\b",
+            r"\b(?:not eligible|excluding|except|other than|not open to|ineligible|not applicable to|shall not apply)\b",
             unit, re.I,
         )
     ])
@@ -101,15 +101,15 @@ def extract_candidates(text: str) -> StructuredExtraction:
     documents = []
     lowered = clean.lower()
     for term, display_name in DOCUMENT_TERMS.items():
-        if re.search(rf"\\b{re.escape(term)}\\b", lowered):
+        if re.search(rf"\b{re.escape(term)}\b", lowered):
             source = next((unit.strip() for unit in units if re.search(
-                rf"\\b{re.escape(term)}\\b", unit, re.I
+                rf"\b{re.escape(term)}\b", unit, re.I
             )), term)
             documents.append((display_name, source))
 
     actions = []
     for unit in units:
-        if re.search(r"\\b(?:" + "|".join(ACTION_WORDS) + r")\\b", unit, re.I):
+        if re.search(r"\b(?:" + "|".join(ACTION_WORDS) + r")\b", unit, re.I):
             actions.append((unit.strip(), unit.strip()))
 
     dates = _extract_dates(units)
@@ -117,7 +117,7 @@ def extract_candidates(text: str) -> StructuredExtraction:
     if not branches:
         warnings.append("No explicit branch restriction was identified; confirm whether this circular is open to all branches.")
     if not documents and re.search(
-        r"\\b(?:required documents|documents required|required items|bring the following|must bring)\\b",
+        r"\b(?:required documents|documents required|required items|bring the following|must bring)\b",
         clean, re.I,
     ):
         warnings.append("A required-items section was found, but no recognized items were extracted. Review the source text manually.")
@@ -138,9 +138,9 @@ def extract_candidates(text: str) -> StructuredExtraction:
 
 def _extract_minimum_cgpa(text: str) -> float | None:
     patterns = (
-        r"\\b(?:minimum|min\\.?|at least)\\s*(?:of\\s*)?(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:%\\s*)?(?:CGPA|GPA)\\b",
-        r"\\b(?:CGPA|GPA)\\s*(?:of|:|>=|>)?\\s*(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:or above|and above|minimum|or more)?\\b",
-        r"\\b(?:not less than|no less than)\\s*(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:CGPA|GPA)\\b",
+        r"\b(?:minimum|min\.?|at least)\s*(?:of\s*)?(\d{1,2}(?:\.\d{1,2})?)\s*(?:%\s*)?(?:CGPA|GPA)\b",
+        r"\b(?:CGPA|GPA)\s*(?:of|:|>=|>)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:or above|and above|minimum|or more)?\b",
+        r"\b(?:not less than|no less than)\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:CGPA|GPA)\b",
     )
     for pattern in patterns:
         match = re.search(pattern, text, re.I)
@@ -158,11 +158,11 @@ def _text_units(text: str) -> list[str]:
     page as one spaCy sentence and assigning one date's context to every date.
     """
     units = []
-    for line in text.replace("\\r", "\\n").split("\\n"):
-        line = re.sub(r"\\s+", " ", line).strip()
+    for line in text.replace("\r", "\n").split("\n"):
+        line = re.sub(r"\s+", " ", line).strip()
         if not line:
             continue
-        parts = re.split(r"(?<=[.!?])\\s+(?=[A-Z0-9])", line)
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", line)
         units.extend(part.strip() for part in parts if part.strip())
     return units
 
@@ -176,18 +176,18 @@ def _extract_dates(units: list[str]) -> list[CandidateDate]:
             # Classify each date only from the line/sentence containing that date.
             # The issue-date rule is checked before generic event wording.
             context = unit.lower()
-            if re.search(r"\\b(?:circular date|notice date|issued on|date\\s*:|dated)\\b", context):
+            if re.search(r"\b(?:circular date|notice date|issued on|date\s*:|dated)\b", context):
                 kind, confidence = "issue_date", "high"
             elif re.search(
-                r"\\b(?:last date|submission deadline|deadline|due date|on or before|"
-                r"submit.{0,100}\\bby\\b|submission.{0,100}\\bby\\b|"
-                r"apply.{0,100}\\bby\\b|register.{0,100}\\bby\\b)\\b",
+                r"\b(?:last date|submission deadline|deadline|due date|on or before|"
+                r"submit.{0,100}\bby\b|submission.{0,100}\bby\b|"
+                r"apply.{0,100}\bby\b|register.{0,100}\bby\b)\b",
                 context,
             ):
                 kind, confidence = "submission_deadline", "high"
             elif re.search(
-                r"\\b(?:event date|will be held|held on|take place|scheduled for|"
-                r"scheduled on|presentation will be|event will be)\\b",
+                r"\b(?:event date|will be held|held on|take place|scheduled for|"
+                r"scheduled on|presentation will be|event will be)\b",
                 context,
             ):
                 kind, confidence = "event_date", "high"
