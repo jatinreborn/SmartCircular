@@ -40,7 +40,7 @@ DOCUMENT_TERMS = {
 ACTION_WORDS = ("submit", "apply", "register", "upload", "fill", "complete", "attend", "bring", "report")
 MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 DATE_PATTERN = re.compile(
-    rf"\\b(?:\\d{{1,2}}[/-]\\d{{1,2}}[/-]\\d{{2,4}}|\\d{{1,2}}\\s+{MONTH}[, ]+\\d{{2,4}})\\b",
+    rf"\b(?:\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}|\d{{1,2}}\s+{MONTH}[, ]+\d{{2,4}})\b",
     re.I,
 )
 
@@ -74,17 +74,17 @@ def extract_candidates(text: str) -> StructuredExtraction:
 
     branches = [
         key for key, aliases in BRANCH_ALIASES.items()
-        if any(re.search(rf"\\b{re.escape(alias)}\\b", clean, re.I) for alias in aliases)
+        if any(re.search(rf"\b{re.escape(alias)}\b", clean, re.I) for alias in aliases)
     ]
-    semesters = sorted({int(v) for v in re.findall(r"\\b(?:semester|sem)\\s*(\\d)\\b", clean, re.I)})
-    range_match = re.search(r"\\b(?:semester|sem)\\s*(\\d)\\s*(?:to|-|–)\\s*(\\d)\\b", clean, re.I)
+    semesters = sorted({int(v) for v in re.findall(r"\b(?:semester|sem)\s*(\d)\b", clean, re.I)})
+    range_match = re.search(r"\b(?:semester|sem)\s*(\d)\s*(?:to|-|–)\s*(\d)\b", clean, re.I)
     if range_match:
         semesters = sorted(set(semesters).union(range(int(range_match.group(1)), int(range_match.group(2)) + 1)))
 
     cgpa_patterns = (
-        r"(?:minimum|min\\.?|at least)\\s*(?:of\\s*)?(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:%?\\s*)?(?:CGPA|GPA)",
-        r"(?:CGPA|GPA)\\s*(?:of|>=|>|:)?\\s*(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:or above|and above|minimum)?",
-        r"(?:not less than|no less than)\\s*(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:CGPA|GPA)",
+        r"(?:minimum|min\.?|at least)\s*(?:of\s*)?(\d{1,2}(?:\.\d{1,2})?)\s*(?:%?\s*)?(?:CGPA|GPA)",
+        r"(?:CGPA|GPA)\s*(?:of|>=|>|:)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:or above|and above|minimum)?",
+        r"(?:not less than|no less than)\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:CGPA|GPA)",
     )
     minimum_cgpa = None
     for pattern in cgpa_patterns:
@@ -97,19 +97,19 @@ def extract_candidates(text: str) -> StructuredExtraction:
 
     exclusions = [
         s.strip() for s in sentences
-        if re.search(r"\\b(?:not eligible|excluding|except|not open to|ineligible|not applicable to)\\b", s, re.I)
+        if re.search(r"\b(?:not eligible|excluding|except|not open to|ineligible|not applicable to)\b", s, re.I)
     ]
 
     documents: list[tuple[str, str]] = []
     lowered_text = clean.lower()
     for term, display_name in DOCUMENT_TERMS.items():
-        if re.search(rf"\\b{re.escape(term)}\\b", lowered_text):
+        if re.search(rf"\b{re.escape(term)}\b", lowered_text):
             documents.append((display_name, _sentence_for_term(sentences, term)))
 
     actions = []
     for sentence in sentences:
         lowered = sentence.lower()
-        if any(re.search(rf"\\b{word}\\b", lowered) for word in ACTION_WORDS):
+        if any(re.search(rf"\b{word}\b", lowered) for word in ACTION_WORDS):
             actions.append((sentence.strip(), sentence.strip()))
 
     dates = _extract_dates(sentences)
@@ -118,7 +118,7 @@ def extract_candidates(text: str) -> StructuredExtraction:
         warnings.append("No explicit branch restriction was identified; confirm whether this circular is open to all branches.")
     if not any(item.kind == "submission_deadline" for item in dates) and any(item.kind != "issue_date" for item in dates):
         warnings.append("Dates were found, but no clear submission deadline was identified. Verify their meaning before publishing.")
-    if not documents and re.search(r"\\b(required documents|documents required|required items|bring the following)\\b", clean, re.I):
+    if not documents and re.search(r"\b(required documents|documents required|required items|bring the following)\b", clean, re.I):
         warnings.append("A required-items section was found, but no recognized document names were extracted. Review the source text manually.")
 
     return StructuredExtraction(
@@ -134,7 +134,7 @@ def _sentences(text: str) -> list[str]:
         nlp.add_pipe("sentencizer")
         return [s.text for s in nlp(text).sents if s.text.strip()]
     except Exception:
-        return [s for s in re.split(r"(?<=[.!?])\\s+|\\n+", text) if s.strip()]
+        return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
 
 
 def _sentence_for_term(sentences: list[str], term: str) -> str:
@@ -147,11 +147,11 @@ def _extract_dates(sentences: list[str]) -> list[CandidateDate]:
         for token in DATE_PATTERN.findall(sentence):
             parsed = _parse_date(token)
             lowered = sentence.lower()
-            if re.search(r"\\b(?:last date|deadline|due date|on or before|before the|submit.*?\\bby\\b|submission.*?\\bby\\b|apply.*?\\bby\\b|register.*?\\bby\\b)\\b", lowered):
+            if re.search(r"\b(?:last date|deadline|due date|on or before|before the|submit.*?\bby\b|submission.*?\bby\b|apply.*?\bby\b|register.*?\bby\b)\b", lowered):
                 kind, confidence = "submission_deadline", "high"
-            elif re.search(r"\\b(?:will be held|held on|event date|event will take place|scheduled for|scheduled on|presentation will be)\\b", lowered):
+            elif re.search(r"\b(?:will be held|held on|event date|event will take place|scheduled for|scheduled on|presentation will be)\b", lowered):
                 kind, confidence = "event_date", "high"
-            elif re.search(r"\\b(?:date:|dated|issued on|circular date|notice date)\\b", lowered):
+            elif re.search(r"\b(?:date:|dated|issued on|circular date|notice date)\b", lowered):
                 kind, confidence = "issue_date", "high"
             else:
                 kind, confidence = "uncertain", "low"
