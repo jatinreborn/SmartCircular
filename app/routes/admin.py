@@ -229,6 +229,48 @@ def archive(circular_id: int):
     return redirect(url_for("admin.circulars"))
 
 
+@admin_bp.post("/circulars/<int:circular_id>/delete")
+@admin_required
+def delete_circular(circular_id: int):
+    """Permanently remove a circular and its dependent student tasks."""
+    circular = db.get_or_404(Circular, circular_id)
+    circular_id_for_log = circular.id
+    stored_file_path = circular.stored_file_path
+
+    # StudentTask has direct foreign keys to both Circular and CircularAction,
+    # so remove those rows explicitly before the circular's cascade deletes.
+    from ..models import StudentTask
+    StudentTask.query.filter_by(circular_id=circular.id).delete(synchronize_session=False)
+
+    audit(
+        current_user.id,
+        "deleted",
+        "circular",
+        circular_id_for_log,
+        f"Permanently deleted circular: {circular.title}",
+    )
+    db.session.delete(circular)
+    db.session.commit()
+
+    # Only delete files that resolve directly inside the configured upload folder.
+    # The database record is already gone; a missing/unremovable file must not
+    # undo the successful database deletion.
+    upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    stored_path = (upload_root / stored_file_path).resolve()
+    if stored_path.parent == upload_root:
+        try:
+            stored_path.unlink(missing_ok=True)
+        except OSError:
+            current_app.logger.exception(
+                "Could not remove uploaded file for deleted circular %s", circular_id_for_log
+            )
+            flash("Circular deleted, but its stored upload file could not be removed.", "warning")
+            return redirect(url_for("admin.circulars"))
+
+    flash("Circular permanently deleted. Related student tasks were also removed.", "success")
+    return redirect(url_for("admin.circulars"))
+
+
 @admin_bp.get("/circulars/<int:circular_id>/original")
 @admin_required
 def download_original(circular_id: int):
