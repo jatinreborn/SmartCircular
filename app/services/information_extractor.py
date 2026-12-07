@@ -176,7 +176,10 @@ def _extract_dates(units: list[str]) -> list[CandidateDate]:
             # Classify each date only from the line/sentence containing that date.
             # The issue-date rule is checked before generic event wording.
             context = unit.lower()
-            if re.search(r"\b(?:circular date|notice date|issued on|date\s*:|dated)\b", context):
+            if re.search(
+    r"\b(?:circular date|notice date|issued on|dated)\b|\bdate\s*:",
+    context,
+):
                 kind, confidence = "issue_date", "high"
             elif re.search(
                 r"\b(?:last date|submission deadline|deadline|due date|on or before|"
