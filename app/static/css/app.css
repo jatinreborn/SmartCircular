@@ -499,3 +499,18 @@ i[data-lucide="shield-check"]::before{content:"✓"}
 .cgpa-number{width:86px;height:38px;padding:0 8px;border:1px solid #e2e5ef;border-radius:9px;background:#fff;color:#35415e;font:700 12px inherit;text-align:center}
 .cgpa-number:disabled{background:#f6f7fa;color:#a3aabc}
 @media(max-width:720px){.eligibility-editor{grid-template-columns:1fr}.cgpa-range-field{grid-column:auto}.cgpa-limit-grid{grid-template-columns:1fr}}
+
+
+/* Inline date review controls. */
+.deadline-review-item{align-items:flex-start}
+.deadline-review-content{flex:1;min-width:0}
+.deadline-review-content>p{margin:5px 0 7px;line-height:1.5}
+.deadline-edit{margin-top:10px}
+.deadline-edit>summary{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 10px;border:1px solid #e3e6f0;border-radius:8px;background:#fff;color:#5e56bd;font-size:11px;font-weight:700;cursor:pointer;list-style:none}
+.deadline-edit>summary::-webkit-details-marker{display:none}
+.deadline-edit>summary svg{width:14px;height:14px}
+.deadline-edit[open]>summary{background:#f5f3ff;border-color:#c9c3f4}
+.deadline-edit-form{display:grid;gap:10px;margin-top:12px;padding:14px;border:1px solid #e8e7f2;border-radius:11px;background:#fbfaff}
+.deadline-edit-form label{display:grid;gap:5px;margin:0;color:#52607b;font-size:11px;font-weight:700}
+.deadline-edit-form input,.deadline-edit-form select{width:100%;min-height:36px;padding:7px 10px;border:1px solid #dfe3ed;border-radius:8px;background:#fff;color:#34405c;font:inherit;font-weight:500}
+.deadline-edit-form button{justify-self:start}
