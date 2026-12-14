@@ -24,6 +24,8 @@ class Config:
     AI_ENABLED = os.getenv("AI_ENABLED", "true").lower() == "true"
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+    GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
@@ -39,3 +41,4 @@ class TestConfig(Config):
     # Tests must not inherit local credentials or make external AI requests.
     AI_ENABLED = False
     GEMINI_API_KEY = ""
+    GROQ_API_KEY = ""
