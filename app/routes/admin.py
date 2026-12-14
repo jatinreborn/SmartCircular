@@ -127,8 +127,9 @@ def review_circular(circular_id: int):
         criteria = circular.eligibility or CircularEligibility(circular=circular)
         criteria.branches_csv = ",".join(request.form.getlist("branches"))
         criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
-        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("cgpa_enabled") == "yes" else None
-        criteria.exclusions = ",".join(request.form.getlist("excluded_branches"))
+        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("min_cgpa_enabled") == "yes" else None
+        criteria.maximum_cgpa = _number_or_none(request.form.get("maximum_cgpa", "")) if request.form.get("max_cgpa_enabled") == "yes" else None
+        criteria.exclusions = None
         criteria.verification_status = "reviewed"
         for item in list(circular.document_requirements):
             db.session.delete(item)
