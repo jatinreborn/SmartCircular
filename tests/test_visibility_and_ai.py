@@ -74,15 +74,16 @@ def test_gemini_quota_error_fails_fast_without_retry(monkeypatch):
             calls["timeout"] = http_options.timeout
             self.models = FakeModels()
 
-    fake_genai = pytypes.SimpleNamespace(Client=FakeClient)
-    fake_types = pytypes.SimpleNamespace(
-        HttpOptions=lambda **kwargs: pytypes.SimpleNamespace(**kwargs),
-        GenerateContentConfig=lambda **kwargs: kwargs,
-    )
+    fake_genai = pytypes.ModuleType("google.genai")
+    fake_genai.Client = FakeClient
+    fake_types = pytypes.ModuleType("google.genai.types")
+    fake_types.HttpOptions = lambda **kwargs: pytypes.SimpleNamespace(**kwargs)
+    fake_types.GenerateContentConfig = lambda **kwargs: kwargs
     fake_google = pytypes.ModuleType("google")
     fake_google.genai = fake_genai
     monkeypatch.setitem(sys.modules, "google", fake_google)
     monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
 
     provider = GeminiProvider("test-key", "test-model")
     try:
