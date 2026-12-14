@@ -23,7 +23,7 @@
     {% if circular.publication_status != 'PUBLISHED' and circular.extracted_text %}
     <form method="post" action="{{ url_for('admin.rerun_analysis', circular_id=circular.id) }}" data-busy-form data-busy-label="Generating draft…">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button secondary" type="submit"><i data-lucide="refresh-cw"></i>Regenerate AI draft</button>
+      <button class="button secondary" type="submit"><i data-lucide="refresh-cw"></i>Regenerate draft</button>
     </form>
     {% endif %}
   </div>
@@ -43,9 +43,9 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="panel-head">
       <div><h2>Review circular details</h2><p>Check the extracted facts and edit anything that does not match the original notice.</p></div>
-      {% if circular.ai_mode %}<span class="badge neutral">{{ 'AI-assisted wording' if circular.ai_mode == 'gemini' else ('Local fallback' if circular.ai_mode == 'mock' else 'AI unavailable') }}</span>{% endif %}
+      <span class="badge neutral">SmartCircular draft</span>
     </div>
-    <p class="muted">AI is used only to help draft student-friendly wording. Eligibility, dates, documents, recipients and publication remain subject to administrator review.</p>
+    <p class="muted">Review the prepared information, verify it against the original notice, and approve the details before publication.</p>
     <label>Title<input name="title" value="{{ circular.title }}" required></label>
     <label>Student-facing summary<textarea name="summary" rows="3" required>{{ circular.generated_summary or '' }}</textarea></label>
     <label>Detailed explanation<textarea name="detailed_summary" rows="5">{{ circular.detailed_summary or '' }}</textarea></label>
@@ -68,23 +68,24 @@
           {% endfor %}
         </div>
       </div>
-      <div class="eligibility-field cgpa-field">
-        <div class="eligibility-heading"><strong>Minimum CGPA</strong><span>Only enable this when the circular states a minimum.</span></div>
-        <label class="toggle-choice"><input type="checkbox" id="cgpa-enabled" name="cgpa_enabled" value="yes" {% if circular.eligibility and circular.eligibility.minimum_cgpa is not none %}checked{% endif %}><span>Apply a minimum CGPA requirement</span></label>
-        <div class="cgpa-control">
-          <input type="range" id="minimum-cgpa" name="minimum_cgpa" min="0" max="10" step="0.1" value="{{ circular.eligibility.minimum_cgpa if circular.eligibility and circular.eligibility.minimum_cgpa is not none else 0 }}" {% if not circular.eligibility or circular.eligibility.minimum_cgpa is none %}disabled{% endif %}>
-          <output id="cgpa-value">{{ '%.1f'|format(circular.eligibility.minimum_cgpa) if circular.eligibility and circular.eligibility.minimum_cgpa is not none else 'No minimum' }}</output>
+      <div class="eligibility-field cgpa-field cgpa-range-field">
+        <div class="eligibility-heading"><strong>CGPA range</strong><span>Set a minimum, maximum, or both. Leave a limit disabled if the circular does not specify it.</span></div>
+        <div class="cgpa-limit-grid">
+          <div class="cgpa-limit">
+            <label class="toggle-choice"><input type="checkbox" id="min-cgpa-enabled" name="min_cgpa_enabled" value="yes" {% if circular.eligibility and circular.eligibility.minimum_cgpa is not none %}checked{% endif %}><span>Minimum CGPA</span></label>
+            <div class="cgpa-control">
+              <input type="range" id="minimum-cgpa" min="0" max="10" step="0.1" value="{{ circular.eligibility.minimum_cgpa if circular.eligibility and circular.eligibility.minimum_cgpa is not none else 0 }}" {% if not circular.eligibility or circular.eligibility.minimum_cgpa is none %}disabled{% endif %}>
+              <input class="cgpa-number" type="number" id="minimum-cgpa-number" name="minimum_cgpa" min="0" max="10" step="0.1" value="{{ '%.1f'|format(circular.eligibility.minimum_cgpa) if circular.eligibility and circular.eligibility.minimum_cgpa is not none else '' }}" placeholder="No min" {% if not circular.eligibility or circular.eligibility.minimum_cgpa is none %}disabled{% endif %}>
+            </div>
+          </div>
+          <div class="cgpa-limit">
+            <label class="toggle-choice"><input type="checkbox" id="max-cgpa-enabled" name="max_cgpa_enabled" value="yes" {% if circular.eligibility and circular.eligibility.maximum_cgpa is not none %}checked{% endif %}><span>Maximum CGPA</span></label>
+            <div class="cgpa-control">
+              <input type="range" id="maximum-cgpa" min="0" max="10" step="0.1" value="{{ circular.eligibility.maximum_cgpa if circular.eligibility and circular.eligibility.maximum_cgpa is not none else 10 }}" {% if not circular.eligibility or circular.eligibility.maximum_cgpa is none %}disabled{% endif %}>
+              <input class="cgpa-number" type="number" id="maximum-cgpa-number" name="maximum_cgpa" min="0" max="10" step="0.1" value="{{ '%.1f'|format(circular.eligibility.maximum_cgpa) if circular.eligibility and circular.eligibility.maximum_cgpa is not none else '' }}" placeholder="No max" {% if not circular.eligibility or circular.eligibility.maximum_cgpa is none %}disabled{% endif %}>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="eligibility-field">
-        <div class="eligibility-heading"><strong>Excluded branches</strong><span>Students in these branches will not be selected, even if other criteria match.</span></div>
-        <div class="choice-chips">
-          {% set excluded_branches = (circular.eligibility.exclusions or '').split(',') if circular.eligibility else [] %}
-          {% for branch in branch_options %}
-          <label class="choice-chip choice-chip-muted"><input type="checkbox" name="excluded_branches" value="{{ branch }}" {% if branch in excluded_branches %}checked{% endif %}><span>{{ branch }}</span></label>
-          {% endfor %}
-        </div>
-        <p class="field-help">Example: if a grant is only for CSE and ECE, you can leave other branches unselected above. Use exclusions for a specific branch that must be blocked.</p>
       </div>
     </section>
     <label>Required documents <small>One document per line; verify against the source</small><textarea name="documents" rows="4">{% for item in circular.document_requirements %}{{ item.document_name }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea></label>
