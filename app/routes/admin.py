@@ -319,7 +319,11 @@ def _store_candidates(circular: Circular, candidates) -> None:
         branches_csv=", ".join(candidates.branches), semesters_csv=", ".join(map(str, candidates.semesters)),
         minimum_cgpa=candidates.minimum_cgpa, exclusions="\n".join(candidates.exclusions), source_text=candidates.source_text,
     )
+    # The review sidebar is for actionable dates, not the circular issue date or
+    # unclassified date fragments. Those remain in extracted_text for verification.
     for item in candidates.dates:
+        if item.kind not in {"submission_deadline", "event_date"}:
+            continue
         db.session.add(CircularDeadline(circular=circular, deadline_type=item.kind, deadline_date=item.value, source_text=item.source_text, confidence=item.confidence))
     for name, source in candidates.documents:
         db.session.add(CircularDocumentRequirement(circular=circular, document_name=name, source_text=source))
