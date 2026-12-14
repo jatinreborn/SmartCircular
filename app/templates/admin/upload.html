@@ -1,11 +1,50 @@
-{% extends 'base.html' %}{% block title %}Upload circular · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">CIRCULAR INTAKE</p><h1>Upload a circular</h1><p>Add the original notice to begin extraction and review. It will remain a draft until you approve and publish it.</p></div></div>
-<form class="panel form-panel upload-form" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="upload-section-head"><span class="upload-step">01</span><div><h2>Select the original file</h2><p>Use the circular issued by your department or institution.</p></div></div>
-  <label class="upload-drop"><i data-lucide="file-up"></i><strong>Choose a file to upload</strong><span>PDF, PNG, JPG, JPEG or TXT · Maximum size 10 MB</span><input type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.txt" required></label>
-  <div class="upload-section-head upload-title-head"><span class="upload-step">02</span><div><h2>Add an internal title <small>Optional</small></h2><p>Use a short name to identify this draft during review.</p></div></div>
-  <label class="upload-title-field"><span>Working title</span><input name="title" maxlength="255" placeholder="e.g. Semester 5 scholarship notification"></label>
-  <div class="upload-processing"><i data-lucide="info"></i><p><strong>What happens next?</strong> SmartCircular extracts the text and prepares a draft for review. Scanned documents use OCR when Tesseract is available. Extracted details must be checked before publication.</p></div>
-  <div class="upload-actions"><span>Students will not see this circular until it is published.</span><button class="button primary">Upload and prepare draft <i data-lucide="arrow-right"></i></button></div>
+{% extends 'base.html' %}
+{% block title %}Upload circular · SmartCircular{% endblock %}
+{% block content %}
+<section class="page-head upload-page-head">
+  <div>
+    <p class="eyebrow">CIRCULAR INTAKE</p>
+    <h1>Upload a circular</h1>
+    <p>Start with the original notice. Review and approve its details before publication.</p>
+  </div>
+</section>
+
+<form class="panel upload-workspace" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="upload-workspace-heading">
+    <div>
+      <span class="upload-index">01</span>
+      <h2>Original document</h2>
+    </div>
+    <span class="upload-format">PDF · JPG · PNG · TXT</span>
+  </div>
+
+  <label class="upload-drop upload-drop-refined" for="circular-document">
+    <span class="upload-file-symbol" aria-hidden="true"><i data-lucide="file-up"></i></span>
+    <strong class="upload-prompt">Choose a document</strong>
+    <span class="upload-subprompt">Select the circular from your device</span>
+    <span class="upload-file-control">
+      <input id="circular-document" type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.txt" required>
+    </span>
+    <span class="upload-limit">Maximum file size: 10 MB</span>
+  </label>
+
+  <div class="upload-title-block">
+    <div class="upload-workspace-heading">
+      <div>
+        <span class="upload-index">02</span>
+        <h2>Internal title <span class="upload-optional">Optional</span></h2>
+      </div>
+    </div>
+    <input class="upload-title-input" name="title" maxlength="255" placeholder="Add a title for identifying this draft">
+  </div>
+
+  <div class="upload-footer">
+    <p>Uploaded documents are saved as drafts for administrator review.</p>
+    <button class="button primary upload-submit" type="submit">
+      Upload document <i data-lucide="arrow-up-right"></i>
+    </button>
+  </div>
 </form>
 {% endblock %}
