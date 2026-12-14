@@ -176,7 +176,8 @@ def rerun_analysis(circular_id: int):
         circular.processing_status = "ANALYZED"
         audit(current_user.id, "analysis_fallback", "circular", circular.id, str(exc))
         db.session.commit()
-        provider_label = current_app.config["AI_PROVIDER"].title()\n        flash(f"{provider_label} is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
+        provider_label = current_app.config["AI_PROVIDER"].title()
+        flash(f"{provider_label} is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
     else:
         circular.generated_summary = analysis.summary
         circular.detailed_summary = analysis.detailed_summary
