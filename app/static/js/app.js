@@ -49,6 +49,17 @@ document.addEventListener("click", event => {
   }
 });
 
+document.addEventListener("submit", event => {
+  const form = event.target.closest("[data-busy-form]");
+  if (!form) return;
+  const button = form.querySelector('button[type="submit"]');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  button.classList.add("is-loading");
+  button.dataset.originalLabel = button.textContent.trim();
+  button.textContent = form.dataset.busyLabel || "Working…";
+});
+
 document.addEventListener("change", event => {
   if (event.target.matches(".recipient-panel .recipient-check")) {
     sortRecipientRows();
