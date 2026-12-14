@@ -41,6 +41,60 @@ def test_student_cannot_open_unpublished_circular(app, client):
     assert client.get(f"/student/circulars/{circular_id}").status_code == 404
 
 
+def test_local_fallback_uses_only_source_sentences():
+    from app.ai.service import local_fallback_analysis
+
+    source = (
+        "The Student Project Grant supports undergraduate teams. "
+        "Eligible students must belong to CSE or AIDS branches. "
+        "Submit the application by 22 January 2027."
+    )
+    analysis = local_fallback_analysis(source)
+    assert "Student Project Grant" in analysis.summary
+    assert "22 January 2027" in analysis.summary
+    assert "configured AI provider was unavailable" in analysis.warnings[0]
+
+
+def test_gemini_quota_error_fails_fast_without_retry(monkeypatch):
+    import sys
+    import types as pytypes
+
+    from app.ai.gemini_provider import GeminiProvider
+
+    calls = {"count": 0, "timeout": None}
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            calls["count"] += 1
+            raise RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded")
+
+    class FakeClient:
+        def __init__(self, *, api_key, http_options):
+            calls["timeout"] = http_options.timeout
+            self.models = FakeModels()
+
+    fake_genai = pytypes.ModuleType("google.genai")
+    fake_genai.Client = FakeClient
+    fake_types = pytypes.ModuleType("google.genai.types")
+    fake_types.HttpOptions = lambda **kwargs: pytypes.SimpleNamespace(**kwargs)
+    fake_types.GenerateContentConfig = lambda **kwargs: kwargs
+    fake_google = pytypes.ModuleType("google")
+    fake_google.genai = fake_genai
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
+
+    provider = GeminiProvider("test-key", "test-model")
+    try:
+        provider.generate("test prompt")
+    except RuntimeError as exc:
+        assert "quota" in str(exc).lower()
+    else:
+        raise AssertionError("quota error should be surfaced immediately")
+
+    assert calls["count"] == 1
+    assert calls["timeout"] == 8000
+
 
 def test_groq_provider_is_selected_when_configured(app, monkeypatch):
     from app.ai.groq_provider import GroqProvider
