@@ -11,7 +11,7 @@ from flask_login import current_user
 from sqlalchemy import desc, func, or_
 from werkzeug.utils import secure_filename
 
-from ..ai import AIAnalysisError, analyze_circular
+from ..ai import AIAnalysisError, analyze_circular\nfrom ..ai.service import local_fallback_analysis
 from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
@@ -165,7 +165,17 @@ def rerun_analysis(circular_id: int):
     try:
         analysis, mode = analyze_circular(circular.extracted_text, candidates)
     except AIAnalysisError as exc:
-        flash(str(exc), "danger")
+        # Keep the workflow usable when Gemini is rate-limited or unavailable.
+        # The fallback only selects source sentences; it does not invent facts.
+        analysis = local_fallback_analysis(circular.extracted_text)
+        mode = "local_fallback"
+        circular.generated_summary = analysis.summary
+        circular.detailed_summary = analysis.detailed_summary
+        circular.ai_mode = mode
+        circular.processing_status = "ANALYZED"
+        audit(current_user.id, "analysis_fallback", "circular", circular.id, str(exc))
+        db.session.commit()
+        flash("Gemini is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
     else:
         circular.generated_summary = analysis.summary
         circular.detailed_summary = analysis.detailed_summary
