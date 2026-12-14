@@ -153,5 +153,3 @@ i[data-lucide="inbox"]::before{content:"▱"}
   .landing{padding:58px 22px}
   .hero-card{display:none}
 }
-/* Lucide is progressively enhanced; retain a visible mark if its CDN is unavailable. */
-i[data-lucide]:not([class*="lucide-"])::before{content:"◇";font-family:Arial,sans-serif;font-style:normal;line-height:1}
