@@ -176,7 +176,7 @@ def rerun_analysis(circular_id: int):
         circular.processing_status = "ANALYZED"
         audit(current_user.id, "analysis_fallback", "circular", circular.id, str(exc))
         db.session.commit()
-        flash(f"{current_app.config[\"AI_PROVIDER\"].title()} is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
+        provider_label = current_app.config["AI_PROVIDER"].title()\n        flash(f"{provider_label} is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
     else:
         circular.generated_summary = analysis.summary
         circular.detailed_summary = analysis.detailed_summary
@@ -401,7 +401,7 @@ def settings():
         ai_enabled=current_app.config["AI_ENABLED"],
         api_key_configured=bool(current_app.config["GROQ_API_KEY"] if current_app.config["AI_PROVIDER"].lower() == "groq" else current_app.config["GEMINI_API_KEY"]),
         provider=current_app.config["AI_PROVIDER"],
-        model=current_app.config["GEMINI_MODEL"],
+        model=current_app.config["GROQ_MODEL"] if current_app.config["AI_PROVIDER"].lower() == "groq" else current_app.config["GEMINI_MODEL"],
         upload_limit_mb=current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
     )
 
