@@ -1,3 +1,39 @@
 {% extends 'base.html' %}{% block title %}My dashboard · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">YOUR STUDENT SPACE</p><h1>Hello, {{ current_user.student_profile.full_name.split(' ')[0] }}.</h1><p>Here’s what needs your attention.</p></div><a class="button secondary" href="{{ url_for('student.circulars') }}">View all circulars <i data-lucide="arrow-right"></i></a></div><section class="student-summary"><article><span><i data-lucide="bell"></i></span><div><small>Assigned circulars</small><strong>{{ circulars|length }}</strong></div></article><article><span><i data-lucide="list-todo"></i></span><div><small>Open actions</small><strong>{{ tasks|selectattr('status','equalto','pending')|list|length }}</strong></div></article><article><span><i data-lucide="calendar-clock"></i></span><div><small>Upcoming deadlines</small><strong>{{ upcoming|length }}</strong></div></article></section><div class="two-column"><section class="panel"><div class="panel-head"><div><h2>Latest circulars</h2><p>Published specifically for you.</p></div></div>{% for circular in circulars %}<a class="circular-card" href="{{ url_for('student.circular_detail', circular_id=circular.id) }}"><span class="circle-icon"><i data-lucide="file-text"></i></span><div><strong>{{ circular.title }}</strong><p>{{ circular.generated_summary or 'No summary available.' }}</p><small>Published {{ circular.published_at.strftime('%d %b %Y') }}</small></div><i data-lucide="chevron-right"></i></a>{% else %}<div class="empty compact"><i data-lucide="bell-off"></i><p>No circulars have been assigned to you yet.</p></div>{% endfor %}</section><section class="panel"><div class="panel-head"><div><h2>Coming up</h2><p>Tasks with an upcoming due date.</p></div></div>{% for task in upcoming %}<div class="task-line"><span class="date-pill">{{ task.due_date.strftime('%d %b') }}</span><div><strong>{{ task.task_description }}</strong><small>{{ task.circular.title }}</small></div></div>{% else %}<div class="empty compact"><i data-lucide="calendar-check"></i><p>No upcoming task deadlines.</p></div>{% endfor %}</section></div>
+<section class="student-welcome">
+  <div>
+    <p class="eyebrow">STUDENT OVERVIEW</p>
+    <h1>Good to see you, {{ current_user.student_profile.full_name.split(' ')[0] }}.</h1>
+    <p>Your notices, deadlines and next steps — all in one place.</p>
+    <a class="button secondary" href="{{ url_for('student.circulars') }}">Explore my circulars <i data-lucide="arrow-up-right"></i></a>
+  </div>
+  <div class="welcome-meta">
+    <span class="welcome-orbit"></span>
+    <small>{{ current_user.student_profile.branch }} · Semester {{ current_user.student_profile.semester }}</small>
+    <strong>{{ circulars|length }}</strong>
+    <span>published notices</span>
+  </div>
+</section>
+<section class="student-summary">
+  <article><span><i data-lucide="files"></i></span><div><small>Assigned circulars</small><strong>{{ circulars|length }}</strong></div></article>
+  <article><span><i data-lucide="list-checks"></i></span><div><small>Open actions</small><strong>{{ tasks|selectattr('status','equalto','pending')|list|length }}</strong></div></article>
+  <article><span><i data-lucide="calendar-days"></i></span><div><small>Upcoming deadlines</small><strong>{{ upcoming|length }}</strong></div></article>
+</section>
+<div class="two-column student-dashboard-grid">
+  <section class="panel">
+    <div class="panel-head"><div><p class="eyebrow">RECENT UPDATES</p><h2>Latest circulars</h2><p>Notices published for your profile.</p></div><a href="{{ url_for('student.circulars') }}">View all <i data-lucide="arrow-right"></i></a></div>
+    {% for circular in circulars %}
+    <a class="circular-card" href="{{ url_for('student.circular_detail', circular_id=circular.id) }}">
+      <span class="circle-icon"><i data-lucide="file-text"></i></span>
+      <div><strong>{{ circular.title }}</strong><p>{{ circular.generated_summary or 'Open this notice to review its details.' }}</p><small>{{ circular.document_requirements|length }} documents · Published {{ circular.published_at.strftime('%d %b %Y') }}</small></div>
+      <i data-lucide="chevron-right"></i>
+    </a>
+    {% else %}<div class="empty compact"><i data-lucide="inbox"></i><h3>No notices yet</h3><p>Published notices assigned to your profile will appear here.</p></div>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><p class="eyebrow">YOUR NEXT STEPS</p><h2>Coming up</h2><p>Tasks with upcoming due dates.</p></div><a href="{{ url_for('student.tasks') }}">All tasks <i data-lucide="arrow-right"></i></a></div>
+    {% for task in upcoming %}
+    <div class="task-line"><span class="date-pill">{{ task.due_date.strftime('%d %b') }}</span><div><strong>{{ task.task_description }}</strong><small>{{ task.circular.title }}</small></div></div>
+    {% else %}<div class="empty compact"><i data-lucide="calendar-check"></i><h3>All clear</h3><p>No upcoming task deadlines.</p></div>{% endfor %}
+  </section>
+</div>
 {% endblock %}
