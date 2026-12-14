@@ -17,6 +17,13 @@ class Config:
         "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'smartcircular.db'}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # SQLite serializes writes. Give brief concurrent requests time to finish
+    # instead of immediately raising "database is locked" during local demos.
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"timeout": 30}}
+        if SQLALCHEMY_DATABASE_URI.startswith("sqlite")
+        else {}
+    )
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_UPLOAD_BYTES", 10 * 1024 * 1024))
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
     ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "txt"}
