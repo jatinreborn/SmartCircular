@@ -48,8 +48,7 @@ def circular_detail(circular_id: int):
     profile_id = current_user.student_profile.id
     recipient = CircularRecipient.query.filter_by(circular_id=circular.id, student_id=profile_id, matching_status="selected").first_or_404()
     tasks = StudentTask.query.filter_by(student_id=profile_id, circular_id=circular.id).all()
-    demo_sample = circular.original_filename == "innovation-grant-demo.txt"
-    return render_template("student/circular_detail.html", circular=circular, tasks=tasks, recipient=recipient, demo_sample=demo_sample)
+    return render_template("student/circular_detail.html", circular=circular, tasks=tasks, recipient=recipient)
 
 
 @student_bp.get("/circulars/<int:circular_id>/original")
