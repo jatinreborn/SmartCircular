@@ -125,10 +125,10 @@ def review_circular(circular_id: int):
         circular.generated_summary = request.form.get("summary", "").strip()
         circular.detailed_summary = request.form.get("detailed_summary", "").strip()
         criteria = circular.eligibility or CircularEligibility(circular=circular)
-        criteria.branches_csv = request.form.get("branches", "").strip()
-        criteria.semesters_csv = request.form.get("semesters", "").strip()
-        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", ""))
-        criteria.exclusions = request.form.get("exclusions", "").strip()
+        criteria.branches_csv = ",".join(request.form.getlist("branches"))
+        criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
+        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("cgpa_enabled") == "yes" else None
+        criteria.exclusions = ",".join(request.form.getlist("excluded_branches"))
         criteria.verification_status = "reviewed"
         for item in list(circular.document_requirements):
             db.session.delete(item)
@@ -144,8 +144,11 @@ def review_circular(circular_id: int):
         db.session.commit()
         flash("Review draft saved. Publication still requires explicit confirmation.", "success")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
+    branch_options = [row[0] for row in db.session.query(StudentProfile.branch).distinct().order_by(StudentProfile.branch).all()]
+    semester_options = [row[0] for row in db.session.query(StudentProfile.semester).distinct().order_by(StudentProfile.semester).all()]
     suggestions = suggest_recipients(circular.eligibility, StudentProfile.query.order_by(StudentProfile.full_name).all())
-    return render_template("admin/review.html", circular=circular, suggestions=suggestions)
+    return render_template("admin/review.html", circular=circular, suggestions=suggestions,
+                           branch_options=branch_options, semester_options=semester_options)
 
 
 @admin_bp.post("/circulars/<int:circular_id>/analyze")
