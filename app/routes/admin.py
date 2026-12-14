@@ -127,8 +127,13 @@ def review_circular(circular_id: int):
         criteria = circular.eligibility or CircularEligibility(circular=circular)
         criteria.branches_csv = ",".join(request.form.getlist("branches"))
         criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
-        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("min_cgpa_enabled") == "yes" else None
-        criteria.maximum_cgpa = _number_or_none(request.form.get("maximum_cgpa", "")) if request.form.get("max_cgpa_enabled") == "yes" else None
+        minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("min_cgpa_enabled") == "yes" else None
+        maximum_cgpa = _number_or_none(request.form.get("maximum_cgpa", "")) if request.form.get("max_cgpa_enabled") == "yes" else None
+        if minimum_cgpa is not None and maximum_cgpa is not None and minimum_cgpa > maximum_cgpa:
+            flash("Minimum CGPA cannot be greater than maximum CGPA.", "danger")
+            return redirect(url_for("admin.review_circular", circular_id=circular.id))
+        criteria.minimum_cgpa = minimum_cgpa
+        criteria.maximum_cgpa = maximum_cgpa
         criteria.exclusions = None
         criteria.verification_status = "reviewed"
         for item in list(circular.document_requirements):
