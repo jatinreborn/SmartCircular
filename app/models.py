@@ -90,6 +90,7 @@ class CircularEligibility(db.Model):
     semesters_csv = db.Column(db.String(100), nullable=True)
     academic_years_csv = db.Column(db.String(200), nullable=True)
     minimum_cgpa = db.Column(db.Float, nullable=True)
+    maximum_cgpa = db.Column(db.Float, nullable=True)
     exclusions = db.Column(db.Text, nullable=True)
     source_text = db.Column(db.Text, nullable=True)
     verification_status = db.Column(db.String(30), nullable=False, default="needs_review")
