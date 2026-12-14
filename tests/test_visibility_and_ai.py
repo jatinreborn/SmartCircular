@@ -39,3 +39,36 @@ def test_student_cannot_open_unpublished_circular(app, client):
         circular_id = circular.id
     client.post("/login", data={"email": "student@test.local", "password": "secret"})
     assert client.get(f"/student/circulars/{circular_id}").status_code == 404
+
+
+
+def test_groq_provider_is_selected_when_configured(app, monkeypatch):
+    from app.ai.groq_provider import GroqProvider
+
+    with app.app_context():
+        app.config.update(
+            AI_ENABLED=True,
+            AI_PROVIDER="groq",
+            GROQ_API_KEY="test-groq-key",
+            GROQ_MODEL="openai/gpt-oss-120b",
+        )
+        monkeypatch.setattr(
+            GroqProvider,
+            "generate",
+            lambda self, prompt: {
+                "title": "Test circular",
+                "summary": "Students should review this test notice.",
+                "detailed_summary": "A test explanation.",
+                "eligibility": [],
+                "required_documents": [],
+                "deadlines": [],
+                "actions": [],
+                "warnings": [],
+                "uncertainties": [],
+            },
+        )
+        candidates = extract_candidates("Students should review this notice.")
+        analysis, mode = analyze_circular("Students should review this notice.", candidates)
+
+        assert mode == "groq"
+        assert analysis.summary == "Students should review this test notice."
