@@ -76,12 +76,12 @@ def create_demo_data() -> None:
             user.role = "student"
             profile = StudentProfile.query.filter_by(user_id=user.id).first()
             if profile is None:
-                profile = StudentProfile(user_id=user.id, **{
-                    key: record[key] for key in
-                    ("name", "usn", "branch", "semester", "section", "academic_year", "cgpa")
-                })
-                # The model uses full_name rather than name.
-                profile.full_name = record["name"]
+                profile = StudentProfile(
+                    user_id=user.id, full_name=record["name"], usn=record["usn"],
+                    branch=record["branch"], semester=record["semester"],
+                    section=record["section"], academic_year=record["academic_year"],
+                    cgpa=record["cgpa"],
+                )
                 db.session.add(profile)
             else:
                 profile.full_name = record["name"]
