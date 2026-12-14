@@ -460,3 +460,26 @@ i[data-lucide="shield-check"]::before{content:"✓"}
  .student-search input{max-width:none;width:100%}
  .student-card-meta{gap:9px}
 }
+
+
+/* Data-driven eligibility controls on the circular review screen. */
+.eligibility-editor{display:grid;grid-template-columns:1fr 1fr;gap:24px 26px;margin:26px 0}
+.eligibility-field{min-width:0;padding:18px;border:1px solid #e8e9f2;border-radius:13px;background:linear-gradient(145deg,#fff,#fbfbff)}
+.eligibility-heading{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.eligibility-heading strong{font-size:13px;color:#35415e}
+.eligibility-heading span,.field-help{font-size:10px;line-height:1.55;color:#8792aa}
+.choice-chips{display:flex;flex-wrap:wrap;gap:8px}
+.choice-chip{position:relative;display:inline-flex;cursor:pointer}
+.choice-chip input{position:absolute;opacity:0;pointer-events:none}
+.choice-chip span{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid #e3e6f0;border-radius:9px;background:#fff;color:#65718b;font-size:11px;font-weight:700;transition:.15s}
+.choice-chip input:checked+span{border-color:#aaa4e9;background:#f1efff;color:#5d55bc;box-shadow:inset 0 0 0 1px rgba(111,101,207,.08)}
+.choice-chip input:focus-visible+span{outline:3px solid #e3e0ff;outline-offset:2px}
+.choice-chip-muted input:checked+span{border-color:#e8c9c4;background:#fff4f1;color:#a45d53}
+.toggle-choice{display:flex;align-items:center;gap:9px;margin:4px 0 14px;font-size:11px;color:#5e6a84;cursor:pointer}
+.toggle-choice input{accent-color:#7167d8;width:15px;height:15px}
+.cgpa-control{display:flex;align-items:center;gap:16px}
+.cgpa-control input[type=range]{width:100%;accent-color:#7167d8;cursor:pointer}
+.cgpa-control input[type=range]:disabled{opacity:.35;cursor:not-allowed}
+.cgpa-control output{display:grid;place-items:center;min-width:76px;height:38px;padding:0 9px;border:1px solid #e7e3f5;border-radius:10px;background:#f6f4ff;color:#5e56bd;font-size:13px;font-weight:800}
+.field-help{margin:12px 0 0}
+@media(max-width:720px){.eligibility-editor{grid-template-columns:1fr;gap:14px}}
