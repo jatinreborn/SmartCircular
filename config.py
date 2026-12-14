@@ -17,8 +17,6 @@ class Config:
         "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'smartcircular.db'}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    # SQLite serializes writes. Give brief concurrent requests time to finish
-    # instead of immediately raising "database is locked" during local demos.
     SQLALCHEMY_ENGINE_OPTIONS = (
         {"connect_args": {"timeout": 30}}
         if SQLALCHEMY_DATABASE_URI.startswith("sqlite")
@@ -30,7 +28,9 @@ class Config:
     AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini")
     AI_ENABLED = os.getenv("AI_ENABLED", "true").lower() == "true"
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+    GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
@@ -43,6 +43,6 @@ class TestConfig(Config):
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     SECRET_KEY = "test-secret"
-    # Tests must not inherit local credentials or make external AI requests.
     AI_ENABLED = False
     GEMINI_API_KEY = ""
+    GROQ_API_KEY = ""
