@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
-import time
 
 
 class GeminiProvider:
+    # A local demo should not block for Google's default long network timeout.
+    # On any provider failure, the caller immediately switches to the local
+    # source-based draft. Retrying 429/quota errors cannot restore quota.
+    REQUEST_TIMEOUT_MS = 8000
+
     def __init__(self, api_key: str, model: str):
         self.api_key = api_key.strip()
         self.model = model.strip()
@@ -21,43 +25,50 @@ class GeminiProvider:
         except ImportError as exc:
             raise RuntimeError("The Google GenAI SDK is missing. Run: pip install -r requirements.txt") from exc
 
-        client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(timeout=30000))
-        response = None
-        for attempt in range(3):
-            try:
-                response = client.models.generate_content(
-                    model=self.model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0,
-                        max_output_tokens=1200,
-                    ),
-                )
-                break
-            except Exception as exc:
-                message = str(exc).lower()
-                transient = any(token in message for token in ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "deadline"))
-                if transient and attempt < 2:
-                    time.sleep(1.5 * (2 ** attempt))
-                    continue
-                if "api_key_invalid" in message or "api key not valid" in message or "unauthenticated" in message:
-                    raise RuntimeError("Gemini rejected the API key. Check GEMINI_API_KEY in .env and confirm it is an active Gemini API key.") from exc
-                if "not_found" in message or ("model" in message and "not found" in message):
-                    raise RuntimeError(f"Gemini model '{self.model}' is unavailable to this API key. Set GEMINI_MODEL to a model enabled for your project, such as gemini-3.8-flash.") from exc
-                if "resource_exhausted" in message or "429" in message or "quota" in message:
-                    raise RuntimeError("Gemini quota or rate limit reached. Check your AI Studio usage limits and try again later.") from exc
-                if transient:
-                    raise RuntimeError("Gemini is temporarily unavailable or took too long to respond after three attempts. Retry the analysis in a moment.") from exc
-                raise RuntimeError(f"Gemini request failed ({exc.__class__.__name__}). Check the API key, model access, and network connection.") from exc
+        client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(timeout=self.REQUEST_TIMEOUT_MS),
+        )
+        try:
+            response = client.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0,
+                    max_output_tokens=700,
+                ),
+            )
+        except Exception as exc:
+            message = str(exc).lower()
+            if any(token in message for token in ("resource_exhausted", "429", "quota", "rate limit")):
+                raise RuntimeError(
+                    "Gemini quota or rate limit reached. Switched to the local source-based draft."
+                ) from exc
+            if "api_key_invalid" in message or "api key not valid" in message or "unauthenticated" in message:
+                raise RuntimeError(
+                    "Gemini rejected the API key. Check GEMINI_API_KEY in .env."
+                ) from exc
+            if "not_found" in message or ("model" in message and "not found" in message):
+                raise RuntimeError(
+                    f"Gemini model '{self.model}' is unavailable to this API key. "
+                    "Choose a model enabled for your project."
+                ) from exc
+            if any(token in message for token in ("500", "502", "503", "504", "unavailable", "deadline", "timeout")):
+                raise RuntimeError(
+                    "Gemini timed out or is temporarily unavailable. Switched to the local source-based draft."
+                ) from exc
+            raise RuntimeError(
+                f"Gemini request failed ({exc.__class__.__name__}). Switched to the local source-based draft."
+            ) from exc
 
         response_text = getattr(response, "text", None)
         if not response_text or not response_text.strip():
-            raise RuntimeError("Gemini returned an empty response. Retry the analysis.")
+            raise RuntimeError("Gemini returned an empty response. The local source-based draft will be used.")
         try:
             payload = json.loads(response_text)
         except json.JSONDecodeError as exc:
-            raise RuntimeError("Gemini returned malformed JSON. Retry the analysis; the original circular text is preserved.") from exc
+            raise RuntimeError("Gemini returned malformed JSON. The local source-based draft will be used.") from exc
         if not isinstance(payload, dict):
-            raise RuntimeError("Gemini returned an unexpected response format. Expected a JSON object.")
+            raise RuntimeError("Gemini returned an unexpected response format. The local source-based draft will be used.")
         return payload
