@@ -37,16 +37,19 @@ class GeminiProvider:
                 break
             except Exception as exc:
                 message = str(exc).lower()
-                transient = any(token in message for token in ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "deadline"))
+                # Quota/rate-limit errors should fail immediately; retrying 429s
+                # wastes time and can worsen a provider-side rate limit.
+                if "resource_exhausted" in message or "429" in message or "quota" in message:
+                    raise RuntimeError("Gemini quota or rate limit reached. Check your AI Studio usage limits and try again later.") from exc
+
+                transient = any(token in message for token in ("500", "502", "503", "504", "unavailable", "deadline"))
                 if transient and attempt < 2:
                     time.sleep(1.5 * (2 ** attempt))
                     continue
                 if "api_key_invalid" in message or "api key not valid" in message or "unauthenticated" in message:
                     raise RuntimeError("Gemini rejected the API key. Check GEMINI_API_KEY in .env and confirm it is an active Gemini API key.") from exc
                 if "not_found" in message or ("model" in message and "not found" in message):
-                    raise RuntimeError(f"Gemini model '{self.model}' is unavailable to this API key. Set GEMINI_MODEL to a model enabled for your project, such as gemini-3.8-flash.") from exc
-                if "resource_exhausted" in message or "429" in message or "quota" in message:
-                    raise RuntimeError("Gemini quota or rate limit reached. Check your AI Studio usage limits and try again later.") from exc
+                    raise RuntimeError(f"Gemini model '{self.model}' is unavailable to this API key. Set GEMINI_MODEL to a model enabled for your project.") from exc
                 if transient:
                     raise RuntimeError("Gemini is temporarily unavailable or took too long to respond after three attempts. Retry the analysis in a moment.") from exc
                 raise RuntimeError(f"Gemini request failed ({exc.__class__.__name__}). Check the API key, model access, and network connection.") from exc
