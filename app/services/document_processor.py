@@ -48,7 +48,9 @@ def _extract_pdf(path: Path, tesseract_cmd: str) -> ExtractionResult:
             return ExtractionResult(text=text, source_type="digital_pdf", page_count=page_count)
         images = []
         for page in document:
-            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+            # 2x rendering is retained for OCR accuracy; grayscale reduces the
+            # image payload passed to Tesseract without discarding text detail.
+            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), colorspace=fitz.csGRAY, alpha=False)
             images.append(pix.tobytes("png"))
     finally:
         document.close()
@@ -85,7 +87,11 @@ def _ocr_bytes(data: bytes, tesseract_cmd: str) -> str:
         from PIL import Image
         if tesseract_cmd:
             pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
-        return pytesseract.image_to_string(Image.open(io.BytesIO(data)))
+        with Image.open(io.BytesIO(data)) as image:
+            # Most circulars are laid out as a single text column. PSM 6 avoids
+            # Tesseract's slower automatic page-layout search while preserving
+            # reliable line/block reading for typical notices.
+            return pytesseract.image_to_string(image, config="--oem 1 --psm 6")
     except ImportError as exc:
         raise DocumentProcessingError("OCR dependencies are missing. Install Pillow and pytesseract.") from exc
     except pytesseract.TesseractNotFoundError as exc:

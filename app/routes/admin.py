@@ -98,18 +98,12 @@ def upload_circular():
     db.session.add(circular)
     db.session.flush()
     _store_candidates(circular, candidates)
-    try:
-        analysis, mode = analyze_circular(extraction.text, candidates)
-        circular.generated_summary = analysis.summary
-        circular.detailed_summary = analysis.detailed_summary
-        circular.ai_mode = mode
-        circular.processing_status = "ANALYZED"
-    except AIAnalysisError as exc:
-        circular.ai_mode = "failed"
-        flash(str(exc), "warning")
+    # Keep upload focused on file extraction and deterministic field detection.
+    # Gemini is triggered from the review workspace, after this transaction has
+    # committed, so a slow provider request cannot hold a SQLite write lock.
     audit(current_user.id, "uploaded", "circular", circular.id, f"{extraction.source_type}; {', '.join(extraction.warnings)}")
     db.session.commit()
-    flash("Circular uploaded and prepared for administrator review. It is not published.", "success")
+    flash("Text extracted and draft saved. Generate the summary from the review workspace when ready.", "success")
     return redirect(url_for("admin.review_circular", circular_id=circular.id))
 
 
