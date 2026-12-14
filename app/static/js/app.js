@@ -70,3 +70,17 @@ document.addEventListener("DOMContentLoaded", () => {
   if (window.lucide?.createIcons) window.lucide.createIcons();
   sortRecipientRows();
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+  const enabled = document.getElementById("cgpa-enabled");
+  const slider = document.getElementById("minimum-cgpa");
+  const output = document.getElementById("cgpa-value");
+  if (!enabled || !slider || !output) return;
+  const refreshCgpa = () => {
+    slider.disabled = !enabled.checked;
+    output.textContent = enabled.checked ? Number(slider.value).toFixed(1) : "No minimum";
+  };
+  enabled.addEventListener("change", refreshCgpa);
+  slider.addEventListener("input", refreshCgpa);
+  refreshCgpa();
+});
