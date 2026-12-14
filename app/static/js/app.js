@@ -1,5 +1,23 @@
+function sortRecipientRows() {
+  const body = document.querySelector(".recipient-panel tbody");
+  if (!body) return;
+
+  const rows = Array.from(body.querySelectorAll("tr")).filter(row =>
+    row.querySelector(".recipient-check")
+  );
+  rows.sort((a, b) => {
+    const aSelected = a.querySelector(".recipient-check").checked;
+    const bSelected = b.querySelector(".recipient-check").checked;
+    return Number(bSelected) - Number(aSelected);
+  });
+  rows.forEach(row => body.appendChild(row));
+}
+
 document.addEventListener("click", event => {
-  const selectButton = event.target.closest("[data-select-suggested]");
+  const target = event.target instanceof Element ? event.target : event.target.parentElement;
+  if (!target) return;
+
+  const selectButton = target.closest("[data-select-suggested]");
   if (selectButton) {
     event.preventDefault();
     const eligibleCheckboxes = document.querySelectorAll(
@@ -9,25 +27,32 @@ document.addEventListener("click", event => {
       input.checked = true;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    sortRecipientRows();
     selectButton.textContent = eligibleCheckboxes.length
       ? `Selected ${eligibleCheckboxes.length} eligible students`
       : "No eligible students in this view";
   }
 
-  const confirmButton = event.target.closest("[data-confirm]");
+  const confirmButton = target.closest("[data-confirm]");
   if (confirmButton && !window.confirm(confirmButton.dataset.confirm)) {
     event.preventDefault();
   }
 
-  if (event.target.closest(".flash button")) {
-    event.target.closest(".flash").remove();
-  }
+  const flashButton = target.closest(".flash button");
+  if (flashButton) flashButton.closest(".flash")?.remove();
 
-  if (event.target.closest(".mobile-menu")) {
+  if (target.closest(".mobile-menu")) {
     document.querySelector(".sidebar")?.classList.toggle("open");
   }
 });
 
+document.addEventListener("change", event => {
+  if (event.target.matches(".recipient-panel .recipient-check")) {
+    sortRecipientRows();
+  }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
-  if (window.lucide) window.lucide.createIcons();
+  if (window.lucide?.createIcons) window.lucide.createIcons();
+  sortRecipientRows();
 });
