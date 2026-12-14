@@ -56,6 +56,10 @@ def test_filtered_recipient_save_preserves_selections_outside_current_view(app, 
         circular_id, aids_id, cse_id = circular.id, aids.id, cse.id
 
     client.post("/login", data={"email": "admin@test.local", "password": "secret"})
+    ordered = client.get(f"/admin/circulars/{circular_id}/recipients")
+    assert ordered.status_code == 200
+    assert ordered.data.index(b"Kiran Pai") < ordered.data.index(b"Asha Rao")
+
     response = client.post(
         f"/admin/circulars/{circular_id}/recipients?branch=AIDS",
         data={"branch": "AIDS", "student_ids": str(aids_id)},
