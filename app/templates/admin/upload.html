@@ -1,4 +1,50 @@
-{% extends 'base.html' %}{% block title %}Upload circular · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">NEW CIRCULAR</p><h1>Upload for review</h1><p>Files are processed as a draft. Students cannot see anything until you publish it.</p></div></div>
-<form class="panel form-panel" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="drop-zone"><i data-lucide="file-up"></i><h2>Choose a circular file</h2><p>PDF, PNG, JPG, JPEG, or TXT · maximum 10 MB</p><input type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.txt" required></div><label>Optional working title<input name="title" maxlength="255" placeholder="A clear internal title helps review"></label><div class="notice"><i data-lucide="shield-alert"></i><span>Digital PDFs are read first. Scanned PDFs and images use OCR when Tesseract is available. All extracted information remains unverified until you review it.</span></div><button class="button primary">Upload and prepare draft <i data-lucide="arrow-right"></i></button></form>
+{% extends 'base.html' %}
+{% block title %}Upload circular · SmartCircular{% endblock %}
+{% block content %}
+<section class="page-head upload-page-head">
+  <div>
+    <p class="eyebrow">CIRCULAR INTAKE</p>
+    <h1>Upload a circular</h1>
+    <p>Start with the original notice. Review and approve its details before publication.</p>
+  </div>
+</section>
+
+<form class="panel upload-workspace" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="upload-workspace-heading">
+    <div>
+      <span class="upload-index">01</span>
+      <h2>Original document</h2>
+    </div>
+    <span class="upload-format">PDF · JPG · PNG · TXT</span>
+  </div>
+
+  <label class="upload-drop upload-drop-refined" for="circular-document">
+    <span class="upload-file-symbol" aria-hidden="true"><i data-lucide="file-up"></i></span>
+    <strong class="upload-prompt">Choose a document</strong>
+    <span class="upload-subprompt">Select the circular from your device</span>
+    <span class="upload-file-control">
+      <input id="circular-document" type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.txt" required>
+    </span>
+    <span class="upload-limit">Maximum file size: 10 MB</span>
+  </label>
+
+  <div class="upload-title-block">
+    <div class="upload-workspace-heading">
+      <div>
+        <span class="upload-index">02</span>
+        <h2>Internal title <span class="upload-optional">Optional</span></h2>
+      </div>
+    </div>
+    <input class="upload-title-input" name="title" maxlength="255" placeholder="Add a title for identifying this draft">
+  </div>
+
+  <div class="upload-footer">
+    <p>Uploaded documents are saved as drafts for administrator review.</p>
+    <button class="button primary upload-submit" type="submit">
+      Upload document <i data-lucide="arrow-up-right"></i>
+    </button>
+  </div>
+</form>
 {% endblock %}

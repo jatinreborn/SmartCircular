@@ -17,3 +17,15 @@ def test_matching_checks_branch_semester_and_cgpa(app):
         db.session.add(student); db.session.commit()
         match = suggest_recipients(CircularEligibility(branches_csv="CSE", semesters_csv="5", minimum_cgpa=8.0), [student])[0]
         assert not match.eligible and "below" in match.reason
+
+
+def test_matching_enforces_maximum_cgpa(app):
+    with app.app_context():
+        user = User(email="max-student@test.local", role="student"); user.set_password("secret")
+        db.session.add(user); db.session.flush()
+        student = StudentProfile(user_id=user.id, full_name="Student", usn="MAX001", branch="CSE", semester=5, academic_year="2026", cgpa=9.2)
+        db.session.add(student); db.session.commit()
+        criteria = CircularEligibility(branches_csv="CSE", semesters_csv="5", maximum_cgpa=8.5)
+        match = suggest_recipients(criteria, [student])[0]
+        assert not match.eligible
+        assert "exceeds the maximum" in match.reason

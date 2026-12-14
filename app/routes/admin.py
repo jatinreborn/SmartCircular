@@ -16,7 +16,7 @@ from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
                       CircularDocumentRequirement, CircularEligibility,
-                      CircularRecipient, StudentProfile)
+                      CircularRecipient, StudentProfile, User)
 from ..services.circular_service import archive_circular, audit, publish_circular
 from ..services.document_processor import DocumentProcessingError, extract_document
 from ..services.information_extractor import extract_candidates
@@ -125,10 +125,16 @@ def review_circular(circular_id: int):
         circular.generated_summary = request.form.get("summary", "").strip()
         circular.detailed_summary = request.form.get("detailed_summary", "").strip()
         criteria = circular.eligibility or CircularEligibility(circular=circular)
-        criteria.branches_csv = request.form.get("branches", "").strip()
-        criteria.semesters_csv = request.form.get("semesters", "").strip()
-        criteria.minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", ""))
-        criteria.exclusions = request.form.get("exclusions", "").strip()
+        criteria.branches_csv = ",".join(request.form.getlist("branches"))
+        criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
+        minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("min_cgpa_enabled") == "yes" else None
+        maximum_cgpa = _number_or_none(request.form.get("maximum_cgpa", "")) if request.form.get("max_cgpa_enabled") == "yes" else None
+        if minimum_cgpa is not None and maximum_cgpa is not None and minimum_cgpa > maximum_cgpa:
+            flash("Minimum CGPA cannot be greater than maximum CGPA.", "danger")
+            return redirect(url_for("admin.review_circular", circular_id=circular.id))
+        criteria.minimum_cgpa = minimum_cgpa
+        criteria.maximum_cgpa = maximum_cgpa
+        criteria.exclusions = None
         criteria.verification_status = "reviewed"
         for item in list(circular.document_requirements):
             db.session.delete(item)
@@ -144,8 +150,11 @@ def review_circular(circular_id: int):
         db.session.commit()
         flash("Review draft saved. Publication still requires explicit confirmation.", "success")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
+    branch_options = [row[0] for row in db.session.query(StudentProfile.branch).distinct().order_by(StudentProfile.branch).all()]
+    semester_options = [row[0] for row in db.session.query(StudentProfile.semester).distinct().order_by(StudentProfile.semester).all()]
     suggestions = suggest_recipients(circular.eligibility, StudentProfile.query.order_by(StudentProfile.full_name).all())
-    return render_template("admin/review.html", circular=circular, suggestions=suggestions)
+    return render_template("admin/review.html", circular=circular, suggestions=suggestions,
+                           branch_options=branch_options, semester_options=semester_options)
 
 
 @admin_bp.post("/circulars/<int:circular_id>/analyze")
@@ -181,7 +190,8 @@ def recipients(circular_id: int):
     if circular.publication_status == "PUBLISHED":
         flash("Published recipient lists are immutable. Archive and publish a reviewed revision if needed.", "warning")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
-    students = StudentProfile.query.order_by(StudentProfile.branch, StudentProfile.semester, StudentProfile.full_name).all()
+    student_query, filters = _filtered_students(StudentProfile.query)
+    students = student_query.order_by(StudentProfile.branch, StudentProfile.semester, StudentProfile.full_name).all()
     suggested = {result.student.id: result for result in suggest_recipients(circular.eligibility, students)}
     if request.method == "POST":
         chosen = {int(value) for value in request.form.getlist("student_ids") if value.isdigit()}
@@ -194,12 +204,26 @@ def recipients(circular_id: int):
                 db.session.add(record)
             record.match_reason = result.reason
             record.matching_status = "selected" if student.id in chosen else ("suggested" if result.eligible else "removed")
-        audit(current_user.id, "recipients_reviewed", "circular", circular.id, f"{len(chosen)} selected")
+        audit(current_user.id, "recipients_reviewed", "circular", circular.id, f"{len(chosen)} selected in filtered view")
         db.session.commit()
-        flash("Recipient choices saved. They will receive the circular only after publication.", "success")
-        return redirect(url_for("admin.review_circular", circular_id=circular.id))
+        flash("Recipient choices saved for the students in the current filtered view.", "success")
+        return redirect(url_for("admin.recipients", circular_id=circular.id, q=filters["search"], branch=filters["branch"], semester=filters["semester"], section=filters["section"], academic_year=filters["academic_year"], min_cgpa=filters["min_cgpa"], max_cgpa=filters["max_cgpa"]))
     selected_ids = {item.student_id for item in circular.recipients if item.matching_status == "selected"}
-    return render_template("admin/recipients.html", circular=circular, suggestions=suggested, selected_ids=selected_ids)
+    # Sort on the server as well as in the browser so selected recipients always
+    # appear first, even if JavaScript or the icon CDN fails to load.
+    suggested = dict(sorted(
+        suggested.items(),
+        key=lambda item: (
+            item[0] not in selected_ids,
+            item[1].student.full_name.casefold(),
+        ),
+    ))
+    eligible_count = sum(1 for result in suggested.values() if result.eligible)
+    selected_in_view = len(selected_ids.intersection(suggested.keys()))
+    return render_template(
+        "admin/recipients.html", circular=circular, suggestions=suggested,
+        selected_ids=selected_ids, filters=filters, eligible_count=eligible_count, selected_in_view=selected_in_view,
+    )
 
 
 @admin_bp.post("/circulars/<int:circular_id>/publish")
@@ -281,17 +305,47 @@ def download_original(circular_id: int):
 @admin_bp.get("/students")
 @admin_required
 def students():
-    query = StudentProfile.query
-    search = request.args.get("q", "").strip()
-    branch = request.args.get("branch", "").strip()
-    semester = request.args.get("semester", type=int)
-    if search:
-        query = query.filter(or_(StudentProfile.full_name.ilike(f"%{search}%"), StudentProfile.usn.ilike(f"%{search}%")))
-    if branch:
-        query = query.filter_by(branch=branch)
-    if semester:
-        query = query.filter_by(semester=semester)
-    return render_template("admin/students.html", students=query.order_by(StudentProfile.full_name).all(), branch=branch, semester=semester, search=search)
+    query, filters = _filtered_students(StudentProfile.query)
+    page = query.order_by(StudentProfile.branch, StudentProfile.semester, StudentProfile.full_name).paginate(
+        page=request.args.get("page", 1, type=int), per_page=25, error_out=False
+    )
+    return render_template(
+        "admin/students.html", page=page, students=page.items,
+        total_students=StudentProfile.query.count(), **filters,
+    )
+
+
+def _filtered_students(query):
+    """Apply the same searchable profile filters to the directory and recipient picker."""
+    filters = {
+        "search": request.values.get("q", "").strip(),
+        "branch": request.values.get("branch", "").strip().upper(),
+        "semester": request.values.get("semester", type=int),
+        "section": request.values.get("section", "").strip().upper(),
+        "academic_year": request.values.get("academic_year", "").strip(),
+        "min_cgpa": request.values.get("min_cgpa", type=float),
+        "max_cgpa": request.values.get("max_cgpa", type=float),
+    }
+    if filters["search"]:
+        term = f"%{filters['search']}%"
+        query = query.filter(or_(
+            StudentProfile.full_name.ilike(term),
+            StudentProfile.usn.ilike(term),
+            StudentProfile.user.has(User.email.ilike(term)),
+        ))
+    if filters["branch"]:
+        query = query.filter(func.upper(StudentProfile.branch) == filters["branch"])
+    if filters["semester"]:
+        query = query.filter(StudentProfile.semester == filters["semester"])
+    if filters["section"]:
+        query = query.filter(func.upper(StudentProfile.section) == filters["section"])
+    if filters["academic_year"]:
+        query = query.filter(StudentProfile.academic_year == filters["academic_year"])
+    if filters["min_cgpa"] is not None:
+        query = query.filter(StudentProfile.cgpa >= filters["min_cgpa"])
+    if filters["max_cgpa"] is not None:
+        query = query.filter(StudentProfile.cgpa <= filters["max_cgpa"])
+    return query, filters
 
 
 @admin_bp.get("/activity")

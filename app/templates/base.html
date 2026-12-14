@@ -6,13 +6,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body class="{% if current_user.is_authenticated and current_user.is_admin %}admin-theme{% elif current_user.is_authenticated %}student-theme{% endif %}">
 {% if current_user.is_authenticated %}
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('student.dashboard') }}"><span class="brand-mark">SC</span><span>Smart<span>Circular</span></span></a>
+      <a class="brand" href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('student.dashboard') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" focusable="false"><path d="M25.7 10.3a12.4 12.4 0 1 0 0 15.4" /><path d="M10.5 14.2h10.8M10.5 20h8.1" /><circle cx="26.2" cy="9.5" r="2.1" /></svg></span><span>Smart<span>Circular</span></span></a>
       <p class="sidebar-label">{{ 'Administration' if current_user.is_admin else 'Student space' }}</p>
       <nav>
       {% if current_user.is_admin %}
@@ -39,5 +39,5 @@
       {% block content %}{% endblock %}
     </main>
 {% if current_user.is_authenticated %}</div>{% endif %}
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body></html>

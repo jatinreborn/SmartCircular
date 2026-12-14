@@ -18,6 +18,14 @@ def login():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         user = User.query.filter_by(email=email).first()
+        # Keep older two-digit demo student addresses working after the seed
+        # script standardized accounts to student001..student200.
+        if user is None:
+            import re
+            legacy_student = re.fullmatch(r"student(\d{1,2})@smartcircular\.demo", email)
+            if legacy_student:
+                email = f"student{int(legacy_student.group(1)):03d}@smartcircular.demo"
+                user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(password) or not user.is_active:
             flash("Invalid email or password.", "danger")
         else:

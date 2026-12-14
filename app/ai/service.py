@@ -21,12 +21,13 @@ def analyze_circular(text: str, candidates: StructuredExtraction) -> tuple[Analy
     if current_app.config["AI_PROVIDER"].lower() != "gemini":
         raise AIAnalysisError("The configured AI provider is not supported.")
     try:
-        payload = GeminiProvider(key, current_app.config["GEMINI_MODEL"]).generate(
-            ANALYSIS_PROMPT.format(circular_text=text[:50000])
-        )
+        # Use literal replacement: str.format() would interpret the JSON braces
+        # in ANALYSIS_PROMPT as formatting fields and raise a KeyError.
+        prompt = ANALYSIS_PROMPT.replace("{circular_text}", text[:50000])
+        payload = GeminiProvider(key, current_app.config["GEMINI_MODEL"]).generate(prompt)
         return validate_analysis(payload), "gemini"
     except (RuntimeError, ValueError, TimeoutError) as exc:
-        raise AIAnalysisError("AI analysis failed. The draft was not changed; retry or enable demo mode explicitly.") from exc
+        raise AIAnalysisError(str(exc)) from exc
 
 
 def _mock_analysis(candidates: StructuredExtraction) -> Analysis:
