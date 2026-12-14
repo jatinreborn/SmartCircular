@@ -166,7 +166,7 @@ def rerun_analysis(circular_id: int):
     try:
         analysis, mode = analyze_circular(circular.extracted_text, candidates)
     except AIAnalysisError as exc:
-        # Keep the workflow usable when Gemini is rate-limited or unavailable.
+        # Keep the workflow usable when the configured AI provider is rate-limited or unavailable.
         # The fallback only selects source sentences; it does not invent facts.
         analysis = local_fallback_analysis(circular.extracted_text)
         mode = "local_fallback"
@@ -176,7 +176,7 @@ def rerun_analysis(circular_id: int):
         circular.processing_status = "ANALYZED"
         audit(current_user.id, "analysis_fallback", "circular", circular.id, str(exc))
         db.session.commit()
-        flash("Gemini is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
+        flash(f"{current_app.config[\"AI_PROVIDER\"].title()} is unavailable. A source-based local draft was prepared instead; verify it against the original notice.", "warning")
     else:
         circular.generated_summary = analysis.summary
         circular.detailed_summary = analysis.detailed_summary
@@ -399,7 +399,7 @@ def settings():
     return render_template(
         "admin/settings.html",
         ai_enabled=current_app.config["AI_ENABLED"],
-        api_key_configured=bool(current_app.config["GEMINI_API_KEY"]),
+        api_key_configured=bool(current_app.config["GROQ_API_KEY"] if current_app.config["AI_PROVIDER"].lower() == "groq" else current_app.config["GEMINI_API_KEY"]),
         provider=current_app.config["AI_PROVIDER"],
         model=current_app.config["GEMINI_MODEL"],
         upload_limit_mb=current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
