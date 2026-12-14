@@ -64,12 +64,12 @@ Put your own value only in the untracked `.env` file:
 
 ```env
 GEMINI_API_KEY=your_real_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 AI_PROVIDER=gemini
 AI_ENABLED=true
 ```
 
-The model remains configurable—use one available to your Gemini account. No key or `AI_ENABLED=false` activates clearly labelled **DEMO / MOCK AI OUTPUT**. A configured Gemini error is shown as an error and can be retried; it does not silently switch provider.
+The project uses the current `gemini-3.8-flash` model by default. The model remains configurable—use one available to your Gemini API project. The Google Gen AI Python SDK dependency is constrained to the current 3.x major version. No key or `AI_ENABLED=false` activates clearly labelled **DEMO / MOCK AI OUTPUT**. A configured Gemini error is shown as an error and can be retried; it does not silently switch provider.
 
 ## Tesseract OCR
 
@@ -88,7 +88,7 @@ When OCR is unavailable, the upload is retained and an actionable error is displ
 | Administrator | `admin@smartcircular.demo` | `Admin@123` |
 | Student | `student01@smartcircular.demo` | `Student@123` |
 
-These credentials are for development demonstrations only.
+These credentials are for development demonstrations only. Student accounts use `student001@smartcircular.demo` through `student200@smartcircular.demo`, with the shared demo password `Student@123`.
 
 ## Demo workflow
 
@@ -97,7 +97,7 @@ These credentials are for development demonstrations only.
 3. Inspect deterministic recipient suggestions, select recipients, and explicitly publish.
 4. Sign in as a selected student, open the assigned circular, and toggle an action. Refresh to confirm it persists.
 
-The seeded Innovation Grant demonstrates branch/semester and CGPA matching, an exclusion, documents, a real deadline, and an event date that is not a deadline. The seeded showcase remains an unpublished draft and is hidden from students.
+The seed script creates 200 fictional profiles (40 per branch) across CSE, AIDS, AIML, ECE and MECH. It is idempotent and updates the earlier synthetic seed accounts. The seeded Innovation Grant demonstrates branch/semester and CGPA matching, an exclusion, documents, a real deadline, and an event date that is not a deadline. The seeded showcase remains an unpublished draft and is hidden from students.
 
 ## Tests
 
