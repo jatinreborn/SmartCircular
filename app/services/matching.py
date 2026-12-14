@@ -18,7 +18,7 @@ def suggest_recipients(eligibility: CircularEligibility | None, students: list[S
         return [MatchResult(student, False, "No reviewed eligibility criteria are available.") for student in students]
     branches = {item.strip().upper() for item in (eligibility.branches_csv or "").split(",") if item.strip()}
     semesters = {int(item) for item in (eligibility.semesters_csv or "").split(",") if item.strip().isdigit()}
-    excluded_branches = {item.strip().upper() for item in (eligibility.exclusions or "").split(",") if item.strip().upper() in {"CSE", "ECE", "EEE", "CIVIL", "MECHANICAL", "ISE"}}
+    excluded_branches = {item.strip().upper() for item in (eligibility.exclusions or "").split(",") if item.strip()}
     results = []
     for student in students:
         reasons = []
