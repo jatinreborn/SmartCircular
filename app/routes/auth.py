@@ -22,7 +22,7 @@ def login():
         # script standardized accounts to student001..student200.
         if user is None:
             import re
-            legacy_student = re.fullmatch(r"student(\\d{1,2})@smartcircular\\.demo", email)
+            legacy_student = re.fullmatch(r"student(\d{1,2})@smartcircular\.demo", email)
             if legacy_student:
                 email = f"student{int(legacy_student.group(1)):03d}@smartcircular.demo"
                 user = User.query.filter_by(email=email).first()
