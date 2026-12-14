@@ -23,7 +23,7 @@ class Config:
     AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini")
     AI_ENABLED = os.getenv("AI_ENABLED", "true").lower() == "true"
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
