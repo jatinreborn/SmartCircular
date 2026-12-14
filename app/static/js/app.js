@@ -82,10 +82,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const active = enabled.checked;
       slider.disabled = !active;
       number.disabled = !active;
-      if (active && source) {
+      if (active && source && source.value !== "") {
         const value = Math.min(10, Math.max(0, Number(source.value)));
         slider.value = value;
-        number.value = value.toFixed(1);
+        if (source === slider) number.value = value.toFixed(1);
       }
     };
     enabled.addEventListener("change", () => sync(slider));
