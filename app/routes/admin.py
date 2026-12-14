@@ -198,7 +198,7 @@ def recipients(circular_id: int):
         audit(current_user.id, "recipients_reviewed", "circular", circular.id, f"{len(chosen)} selected in filtered view")
         db.session.commit()
         flash("Recipient choices saved for the students in the current filtered view.", "success")
-        return redirect(url_for("admin.recipients", circular_id=circular.id, **{k: v for k, v in filters.items() if v not in (None, "")}))
+        return redirect(url_for("admin.recipients", circular_id=circular.id, q=filters["search"], branch=filters["branch"], semester=filters["semester"], section=filters["section"], academic_year=filters["academic_year"], min_cgpa=filters["min_cgpa"], max_cgpa=filters["max_cgpa"]))
     selected_ids = {item.student_id for item in circular.recipients if item.matching_status == "selected"}
     eligible_count = sum(1 for result in suggested.values() if result.eligible)
     return render_template(
@@ -299,13 +299,13 @@ def students():
 def _filtered_students(query):
     """Apply the same searchable profile filters to the directory and recipient picker."""
     filters = {
-        "search": request.args.get("q", "").strip(),
-        "branch": request.args.get("branch", "").strip().upper(),
-        "semester": request.args.get("semester", type=int),
-        "section": request.args.get("section", "").strip().upper(),
-        "academic_year": request.args.get("academic_year", "").strip(),
-        "min_cgpa": request.args.get("min_cgpa", type=float),
-        "max_cgpa": request.args.get("max_cgpa", type=float),
+        "search": request.values.get("q", "").strip(),
+        "branch": request.values.get("branch", "").strip().upper(),
+        "semester": request.values.get("semester", type=int),
+        "section": request.values.get("section", "").strip().upper(),
+        "academic_year": request.values.get("academic_year", "").strip(),
+        "min_cgpa": request.values.get("min_cgpa", type=float),
+        "max_cgpa": request.values.get("max_cgpa", type=float),
     }
     if filters["search"]:
         term = f"%{filters['search']}%"
