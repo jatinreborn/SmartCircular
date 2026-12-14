@@ -361,9 +361,9 @@ def settings():
     return render_template(
         "admin/settings.html",
         ai_enabled=current_app.config["AI_ENABLED"],
-        api_key_configured=bool(current_app.config["GEMINI_API_KEY"]),
+        api_key_configured=bool(current_app.config["GROQ_API_KEY"] if current_app.config["AI_PROVIDER"].lower() == "groq" else current_app.config["GEMINI_API_KEY"]),
         provider=current_app.config["AI_PROVIDER"],
-        model=current_app.config["GEMINI_MODEL"],
+        model=current_app.config["GROQ_MODEL"] if current_app.config["AI_PROVIDER"].lower() == "groq" else current_app.config["GEMINI_MODEL"],
         upload_limit_mb=current_app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
     )
 
