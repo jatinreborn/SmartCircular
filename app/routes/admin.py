@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
@@ -174,6 +174,39 @@ def rerun_analysis(circular_id: int):
         audit(current_user.id, "analysis_regenerated", "circular", circular.id, mode)
         db.session.commit()
         flash(f"Analysis regenerated using {mode} mode. Review it before publication.", "success")
+    return redirect(url_for("admin.review_circular", circular_id=circular.id))
+
+
+@admin_bp.post("/circulars/<int:circular_id>/deadlines/<int:deadline_id>")
+@admin_required
+def update_deadline(circular_id: int, deadline_id: int):
+    circular = db.get_or_404(Circular, circular_id)
+    if circular.publication_status == "PUBLISHED":
+        flash("Published circular dates cannot be changed. Create a reviewed revision instead.", "warning")
+        return redirect(url_for("admin.review_circular", circular_id=circular.id))
+
+    deadline = db.get_or_404(CircularDeadline, deadline_id)
+    if deadline.circular_id != circular.id:
+        abort(404)
+
+    raw_date = request.form.get("deadline_date", "").strip()
+    try:
+        deadline.deadline_date = date.fromisoformat(raw_date) if raw_date else None
+    except ValueError:
+        flash("Enter a valid date.", "danger")
+        return redirect(url_for("admin.review_circular", circular_id=circular.id))
+
+    deadline_type = request.form.get("deadline_type", "").strip()
+    if deadline_type not in {"submission_deadline", "event_date"}:
+        flash("Choose a valid date type.", "danger")
+        return redirect(url_for("admin.review_circular", circular_id=circular.id))
+
+    deadline.deadline_type = deadline_type
+    deadline.description = request.form.get("description", "").strip()[:255] or None
+    deadline.verification_status = "reviewed"
+    audit(current_user.id, "deadline_edited", "circular", circular.id, f"Updated date candidate {deadline.id}")
+    db.session.commit()
+    flash("Date updated and marked as verified. Check it against the original notice before publication.", "success")
     return redirect(url_for("admin.review_circular", circular_id=circular.id))
 
 

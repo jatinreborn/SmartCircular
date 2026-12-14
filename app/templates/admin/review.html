@@ -95,7 +95,26 @@
   <aside class="review-side">
     <section class="panel"><h2>Dates found in the notice</h2><p class="muted">These are extracted candidates, not verified deadlines. Compare each one with the original circular.</p>
       {% for item in circular.deadlines %}
-      <div class="deadline"><span class="date-box">{{ item.deadline_date.strftime('%d %b') if item.deadline_date else '?' }}</span><div><strong>{{ item.deadline_type|replace('_',' ')|title }}</strong><p>{{ item.source_text }}</p><small>{{ item.confidence }} confidence · {{ 'Not verified' if item.verification_status != 'reviewed' else 'Verified' }}</small></div></div>
+      <div class="deadline deadline-review-item">
+        <span class="date-box">{{ item.deadline_date.strftime('%d %b') if item.deadline_date else '?' }}</span>
+        <div class="deadline-review-content">
+          <strong>{{ item.deadline_type|replace('_',' ')|title }}</strong>
+          <p>{{ item.description or item.source_text or 'No description recorded.' }}</p>
+          <small>{{ item.confidence }} confidence · {{ 'Verified by administrator' if item.verification_status == 'reviewed' else 'Needs verification' }}</small>
+          {% if circular.publication_status != 'PUBLISHED' %}
+          <details class="deadline-edit">
+            <summary class="button secondary small" aria-label="Edit extracted date"><i data-lucide="pencil"></i> Edit date</summary>
+            <form method="post" action="{{ url_for('admin.update_deadline', circular_id=circular.id, deadline_id=item.id) }}" class="deadline-edit-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label>Date<input type="date" name="deadline_date" value="{{ item.deadline_date.isoformat() if item.deadline_date else '' }}"></label>
+              <label>Date type<select name="deadline_type"><option value="submission_deadline" {% if item.deadline_type == 'submission_deadline' %}selected{% endif %}>Submission deadline</option><option value="event_date" {% if item.deadline_type == 'event_date' %}selected{% endif %}>Event date</option></select></label>
+              <label>Description<input type="text" name="description" maxlength="255" value="{{ item.description or item.source_text or '' }}" placeholder="What does this date refer to?"></label>
+              <button class="button primary small" type="submit"><i data-lucide="save"></i> Save date</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+      </div>
       {% else %}<p class="muted">No candidate dates found.</p>{% endfor %}
     </section>
     <section class="panel"><h2>Original extracted text</h2><p class="muted">Source text retained for comparison.</p><pre class="source-text">{{ circular.extracted_text }}</pre></section>
