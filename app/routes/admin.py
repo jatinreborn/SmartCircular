@@ -201,9 +201,10 @@ def recipients(circular_id: int):
         return redirect(url_for("admin.recipients", circular_id=circular.id, q=filters["search"], branch=filters["branch"], semester=filters["semester"], section=filters["section"], academic_year=filters["academic_year"], min_cgpa=filters["min_cgpa"], max_cgpa=filters["max_cgpa"]))
     selected_ids = {item.student_id for item in circular.recipients if item.matching_status == "selected"}
     eligible_count = sum(1 for result in suggested.values() if result.eligible)
+    selected_in_view = len(selected_ids.intersection(suggested.keys()))
     return render_template(
         "admin/recipients.html", circular=circular, suggestions=suggested,
-        selected_ids=selected_ids, filters=filters, eligible_count=eligible_count,
+        selected_ids=selected_ids, filters=filters, eligible_count=eligible_count, selected_in_view=selected_in_view,
     )
 
 
