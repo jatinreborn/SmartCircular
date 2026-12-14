@@ -21,7 +21,7 @@ class GeminiProvider:
         except ImportError as exc:
             raise RuntimeError("The Google GenAI SDK is missing. Run: pip install -r requirements.txt") from exc
 
-        client = genai.Client(api_key=self.api_key)
+        client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(timeout=30000))
         response = None
         for attempt in range(3):
             try:
