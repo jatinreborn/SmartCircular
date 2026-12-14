@@ -153,3 +153,27 @@ i[data-lucide="inbox"]::before{content:"▱"}
   .landing{padding:58px 22px}
   .hero-card{display:none}
 }
+
+/* If the Lucide CDN is blocked, keep every icon slot visibly populated. */
+i[data-lucide]::before{content:"◇";font-family:Arial,sans-serif;font-size:1em;line-height:1;font-style:normal}
+i[data-lucide="files"]::before{content:"▤"}
+i[data-lucide="send"]::before{content:"➤"}
+i[data-lucide="clock-3"]::before{content:"◷"}
+i[data-lucide="graduation-cap"]::before{content:"⌂"}
+i[data-lucide="plus"]::before{content:"＋"}
+i[data-lucide="arrow-right"]::before,i[data-lucide="arrow-up-right"]::before{content:"↗"}
+i[data-lucide="filter"]::before{content:"▽"}
+i[data-lucide="save"]::before{content:"▣"}
+i[data-lucide="layout-dashboard"]::before{content:"▦"}
+i[data-lucide="upload"]::before{content:"↑"}
+i[data-lucide="users"]::before{content:"♧"}
+i[data-lucide="history"]::before{content:"◴"}
+i[data-lucide="settings-2"]::before{content:"⚙"}
+i[data-lucide="log-out"]::before{content:"⇥"}
+i[data-lucide="home"]::before{content:"⌂"}
+i[data-lucide="bell"]::before{content:"♢"}
+i[data-lucide="check-square"]::before{content:"☑"}
+i[data-lucide="user-round"]::before{content:"●"}
+i[data-lucide="menu"]::before{content:"☰"}
+i[data-lucide="inbox"]::before{content:"▱"}
+i[data-lucide="shield-check"]::before{content:"✓"}
