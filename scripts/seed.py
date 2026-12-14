@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import create_app
 from app.extensions import db
-from app.models import (Circular, CircularAction, CircularDeadline, CircularEligibility,
+from app.models import (Circular, CircularAction, CircularDeadline, CircularDocumentRequirement, CircularEligibility,
                         CircularRecipient, StudentProfile, StudentTask, User)
 
 BRANCHES = ("CSE", "AIDS", "AIML", "ECE", "MECH")
@@ -93,8 +93,18 @@ def create_demo_data() -> None:
                 profile.cgpa = record["cgpa"]
         db.session.flush()
 
+        # Keep the primary demo login eligible for the full student-facing walkthrough.
+        demo_student = User.query.filter_by(email="student001@smartcircular.demo").first()
+        if demo_student and demo_student.student_profile:
+            demo_student.student_profile.branch = "CSE"
+            demo_student.student_profile.semester = 5
+            demo_student.student_profile.cgpa = 8.6
+            demo_student.student_profile.academic_year = "2026-27"
+
         if not Circular.query.filter_by(title="CSE Semester 5 Innovation Grant").first():
             _create_published_example(admin)
+        _ensure_innovation_grant_documents()
+        _create_additional_published_examples(admin)
         if not Circular.query.filter_by(title="Draft: Student Innovation Showcase").first():
             _create_draft_example(admin)
         db.session.commit()
@@ -131,6 +141,115 @@ The project presentation takes place on 25 March 2027. Students who have already
             for action in actions:
                 db.session.add(StudentTask(student_id=student.id, circular_id=circular.id, action_id=action.id, task_description=action.action_description, due_date=action.due_date))
 
+
+
+def _ensure_innovation_grant_documents() -> None:
+    circular = Circular.query.filter_by(title="CSE Semester 5 Innovation Grant").first()
+    if not circular:
+        return
+    existing = {item.document_name.casefold() for item in circular.document_requirements}
+    for name in ("Completed grant application form", "Latest semester marks card", "Bank passbook copy"):
+        if name.casefold() not in existing:
+            db.session.add(CircularDocumentRequirement(
+                circular_id=circular.id, document_name=name,
+                description="Required for the grant application.", verification_status="reviewed",
+            ))
+
+
+def _create_additional_published_examples(admin: User) -> None:
+    examples = [
+        {
+            "title": "Student Project Expo 2027",
+            "filename": "project-expo-2027-demo.txt",
+            "body": "Student Project Expo 2027\nSemester 5 students from all branches may register individually or in teams of up to four. Submit a one-page project abstract by 10 February 2027. Bring the working prototype and project report for the exhibition on 20 February 2027.",
+            "summary": "Semester 5 students across all branches can register a project for the college expo. Submit a one-page abstract before the registration deadline.",
+            "detail": "Register your project by submitting a one-page abstract. Teams may include up to four students. Shortlisted teams must bring a working prototype and project report for the exhibition.",
+            "branches": None, "semesters": "5", "cgpa": None,
+            "deadline": date(2027, 2, 10), "event": date(2027, 2, 20),
+            "documents": ["One-page project abstract", "Project report"],
+            "actions": ["Submit the one-page project abstract.", "Prepare the project report and working prototype."],
+        },
+        {
+            "title": "CSE Technical Symposium — Paper Submissions",
+            "filename": "cse-symposium-demo.txt",
+            "body": "CSE Technical Symposium — Paper Submissions\nCSE Semester 5 students may submit an original technical paper individually or in a team of up to three. Submit the paper in PDF format and a short author declaration by 5 February 2027. Selected papers will be presented on 18 February 2027.",
+            "summary": "CSE semester 5 students can submit an original technical paper for the department symposium. A PDF paper and author declaration are required.",
+            "detail": "Submit an original technical paper as a PDF along with a short author declaration. Teams may contain up to three authors. Selected papers will be invited for presentation at the department symposium.",
+            "branches": "CSE", "semesters": "5", "cgpa": None,
+            "deadline": date(2027, 2, 5), "event": date(2027, 2, 18),
+            "documents": ["Technical paper (PDF)", "Author declaration"],
+            "actions": ["Upload the technical paper in PDF format.", "Submit the signed author declaration."],
+        },
+        {
+            "title": "Industry Readiness Workshop Registration",
+            "filename": "industry-readiness-workshop-demo.txt",
+            "body": "Industry Readiness Workshop Registration\nStudents in Semester 5 and Semester 6 from all branches may register for the industry readiness workshop. Submit a current resume and college ID details by 28 January 2027. The workshop will be held on 3 February 2027.",
+            "summary": "Semester 5 and 6 students from all branches can register for an industry readiness workshop. A current resume and college ID details are required.",
+            "detail": "Complete registration by submitting your current resume and college ID details. The workshop covers interview preparation, professional communication and placement readiness.",
+            "branches": None, "semesters": "5,6", "cgpa": None,
+            "deadline": date(2027, 1, 28), "event": date(2027, 2, 3),
+            "documents": ["Updated resume (PDF)", "College ID card details"],
+            "actions": ["Submit your updated resume.", "Complete the workshop registration form."],
+        },
+    ]
+    for item in examples:
+        if Circular.query.filter_by(title=item["title"]).first():
+            continue
+        body = item["body"]
+        circular = Circular(
+            title=item["title"], original_filename=item["filename"],
+            stored_file_path=_write_demo_file(item["filename"], body),
+            source_type="plain_text", extracted_text=body,
+            generated_summary=item["summary"], detailed_summary=item["detail"],
+            ai_mode="seeded-demo", processing_status="APPROVED",
+            publication_status="PUBLISHED", uploaded_by_id=admin.id,
+            published_by_id=admin.id, published_at=datetime.utcnow(),
+            reviewed_at=datetime.utcnow(),
+        )
+        circular.eligibility = CircularEligibility(
+            branches_csv=item["branches"], semesters_csv=item["semesters"],
+            minimum_cgpa=item["cgpa"], verification_status="reviewed",
+        )
+        db.session.add(circular)
+        db.session.flush()
+        db.session.add_all([
+            CircularDeadline(circular_id=circular.id, deadline_type="submission_deadline",
+                             deadline_date=item["deadline"], description="Submission deadline",
+                             confidence="high", verification_status="reviewed"),
+            CircularDeadline(circular_id=circular.id, deadline_type="event_date",
+                             deadline_date=item["event"], description="Event date",
+                             confidence="high", verification_status="reviewed"),
+        ])
+        db.session.add_all([
+            CircularDocumentRequirement(circular_id=circular.id, document_name=name,
+                                        description="Required for this submission.",
+                                        verification_status="reviewed")
+            for name in item["documents"]
+        ])
+        actions = [
+            CircularAction(circular_id=circular.id, action_description=description,
+                           due_date=item["deadline"], sort_order=index)
+            for index, description in enumerate(item["actions"])
+        ]
+        db.session.add_all(actions)
+        db.session.flush()
+        query = StudentProfile.query
+        if item["branches"]:
+            query = query.filter(StudentProfile.branch.in_(item["branches"].split(",")))
+        if item["semesters"]:
+            query = query.filter(StudentProfile.semester.in_([int(value) for value in item["semesters"].split(",")]))
+        for student in query.all():
+            db.session.add(CircularRecipient(
+                circular_id=circular.id, student_id=student.id,
+                matching_status="selected",
+                match_reason="Matches the published branch and semester eligibility.",
+            ))
+            for action in actions:
+                db.session.add(StudentTask(
+                    student_id=student.id, circular_id=circular.id,
+                    action_id=action.id, task_description=action.action_description,
+                    due_date=action.due_date,
+                ))
 
 def _create_draft_example(admin: User) -> None:
     body = """Student Innovation Showcase
