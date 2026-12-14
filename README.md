@@ -58,18 +58,29 @@ python scripts\seed.py
 
 Run `db init` only once. Commit generated migration revisions after review.
 
-## Gemini and mock mode
+## AI providers and mock mode
 
-Put your own value only in the untracked `.env` file:
+The AI provider is selected in the untracked local `.env` file. Groq is supported through the official Groq Python SDK; Gemini remains available through the Google Gen AI SDK.
+
+For Groq:
 
 ```env
-GEMINI_API_KEY=your_real_key
-GEMINI_MODEL=gemini-3.8-flash
-AI_PROVIDER=gemini
+AI_PROVIDER=groq
 AI_ENABLED=true
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-The project uses the current `gemini-3.8-flash` model by default. The model remains configurable—use one available to your Gemini API project. The Google Gen AI Python SDK dependency is constrained to the current 3.x major version. No key or `AI_ENABLED=false` activates clearly labelled **DEMO / MOCK AI OUTPUT**. A configured Gemini error is shown as an error and can be retried; it does not silently switch provider.
+For Gemini:
+
+```env
+AI_PROVIDER=gemini
+AI_ENABLED=true
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+Install dependencies with `pip install -r requirements.txt`, then restart Flask after changing `.env`. If the selected provider has no key, the application uses clearly labelled mock output. A configured provider error is shown to the administrator; it does not silently switch providers. All AI-generated content must be checked against the original circular before publication.
 
 ## Tesseract OCR
 
