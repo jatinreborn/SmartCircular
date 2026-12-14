@@ -56,8 +56,8 @@ def local_fallback_analysis(text: str) -> Analysis:
     """Build a transparent extractive draft without calling an external AI service."""
     import re
 
-    normalized = re.sub(r"[ \t]+", " ", text.replace("\\r", "\\n"))
-    units = [part.strip(" \\t-•") for part in re.split(r"(?<=[.!?])\\s+|\\n+", normalized) if len(part.strip()) >= 24]
+    normalized = re.sub(r"[ \t]+", " ", text.replace("\r", "\n"))
+    units = [part.strip(" \t-•") for part in re.split(r"(?<=[.!?])\s+|\n+", normalized) if len(part.strip()) >= 24]
     # Keep source wording intact; select action/eligibility/date-bearing sentences first.
     priority = ("submit", "apply", "register", "deadline", "eligible", "eligibility", "semester", "branch", "cgpa", "attend", "bring", "event", "held on", "before")
     chosen = []
@@ -68,7 +68,7 @@ def local_fallback_analysis(text: str) -> Analysis:
         if len(chosen) >= 3:
             break
     if not chosen:
-        excerpt = re.sub(r"\\s+", " ", text).strip()[:500]
+        excerpt = re.sub(r"\s+", " ", text).strip()[:500]
         chosen = [excerpt] if excerpt else ["No readable source text was available for a local draft."]
     detailed_units = units[:8] or chosen
     return Analysis(
