@@ -65,18 +65,24 @@ def local_fallback_analysis(text: str) -> Analysis:
     """Build a transparent extractive draft without calling an external AI service."""
     import re
 
-    normalized = re.sub(r"[ \\t]+", " ", text.replace("\\r", "\\n"))
-    units = [part.strip(" \\t-•") for part in re.split(r"(?<=[.!?])\\s+|\\n+", normalized) if len(part.strip()) >= 24]
+    normalized = re.sub(r"[ \t]+", " ", text.replace("\r", "\n"))
+    units = [
+        part.strip(" \t-•")
+        for part in re.split(r"(?<=[.!?])\s+|\n+", normalized)
+        if len(part.strip()) >= 24
+    ]
     priority = ("submit", "apply", "register", "deadline", "eligible", "eligibility", "semester", "branch", "cgpa", "attend", "bring", "event", "held on", "before")
     chosen = []
-    for unit in sorted(enumerate(units), key=lambda pair: (not any(word in pair[1].lower() for word in priority), pair[0])):
-        sentence = unit[1]
+    for _, sentence in sorted(
+        enumerate(units),
+        key=lambda pair: (not any(word in pair[1].lower() for word in priority), pair[0]),
+    ):
         if sentence.lower() not in {item.lower() for item in chosen}:
             chosen.append(sentence)
         if len(chosen) >= 3:
             break
     if not chosen:
-        excerpt = re.sub(r"\\s+", " ", text).strip()[:500]
+        excerpt = re.sub(r"\s+", " ", text).strip()[:500]
         chosen = [excerpt] if excerpt else ["No readable source text was available for a local draft."]
     detailed_units = units[:8] or chosen
     return Analysis(
