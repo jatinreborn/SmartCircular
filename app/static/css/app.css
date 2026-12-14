@@ -270,3 +270,44 @@ i[data-lucide="shield-check"]::before{content:"✓"}
   .student-theme .main:before{inset:63px 0 0;opacity:.58}
   .student-theme .page-head{padding-top:28px}
 }
+
+/* Landing and sign-in copy: quieter hierarchy and unobtrusive demo access. */
+.landing .lead{max-width:590px;line-height:1.75}
+.hero-card{padding:27px 29px}
+.hero-card .hero-kicker{font-size:10px;letter-spacing:1.1px;color:#aebbe0;font-weight:800}
+.hero-card .hero-audience{font-size:12px;color:#c4cde3;margin:12px 0 0}
+.hero-card .hero-check{font-size:11px;color:#b9c8e5}
+.demo-access{margin-top:20px;border-top:1px solid #edf0f6;padding-top:13px;color:#64718d;font-size:11px}
+.demo-access summary{cursor:pointer;font-weight:700;color:#66718b}
+.demo-access p{line-height:1.65;margin:12px 0}
+.demo-access strong{color:#293653}
+.demo-access .demo-hint{color:#8791a7;font-size:10px}
+/* Admin circular intake: clearer steps and a more intentional file picker. */
+.upload-form{padding:30px;max-width:1050px}
+.upload-section-head{display:flex;align-items:flex-start;gap:13px;margin-bottom:18px}
+.upload-step{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#f0efff;color:#655ed4;font-size:11px;font-weight:800}
+.upload-section-head h2{margin:1px 0 4px;font-size:15px}
+.upload-section-head p{margin:0;color:#7e8aa3;font-size:11px;line-height:1.5}
+.upload-section-head h2 small{font-size:10px;font-weight:500;color:#929bb0;margin-left:5px}
+.upload-drop{min-height:205px;border:1.5px dashed #c9c8ed;border-radius:15px;background:linear-gradient(145deg,#fafaff,#f5f6ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s}
+.upload-drop:hover{border-color:#8580df;background:#f5f4ff}
+.upload-drop>i{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:#ebeaff;color:#625bd2;font-size:23px}
+.upload-drop strong{font-size:14px;color:#263452}
+.upload-drop>span{font-size:11px;color:#8792aa}
+.upload-drop input[type=file]{width:min(100%,560px);padding:11px;border:1px solid #e3e6f0;border-radius:9px;background:#fff;color:#68748e;font-size:11px}
+.upload-title-head{margin-top:27px}
+.upload-title-field{display:flex;flex-direction:column;gap:8px;font-size:11px;font-weight:700;color:#4c5874}
+.upload-title-field input{width:100%;min-height:45px;border:1px solid #e2e6f0;border-radius:9px;padding:0 13px;background:#fff;color:#263452}
+.upload-title-field input:focus{outline:0;border-color:#8b85e4;box-shadow:0 0 0 3px #efeeff}
+.upload-processing{display:flex;gap:12px;align-items:flex-start;margin-top:24px;padding:15px 16px;border:1px solid #e7e8f3;border-radius:11px;background:#f8f8fc;color:#707d97}
+.upload-processing>i{color:#746bd1;margin-top:2px}
+.upload-processing p{margin:0;font-size:11px;line-height:1.7}
+.upload-processing strong{display:block;color:#35415e;margin-bottom:2px}
+.upload-actions{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:24px;padding-top:20px;border-top:1px solid #edf0f5}
+.upload-actions>span{font-size:10px;color:#8490a7}
+.assignment-context{display:flex;gap:13px;align-items:flex-start;margin:4px 0 24px;padding:15px 17px;border:1px solid #e8e4f3;border-radius:13px;background:rgba(255,255,255,.78)}
+.assignment-context>i{color:#6d62ce;margin-top:2px}
+.assignment-context strong{font-size:12px;color:#303b59}
+.assignment-context p{margin:4px 0 0;font-size:11px;line-height:1.65;color:#75819b}
+.assignment-context p span{display:block;margin-top:4px;color:#626e8b}
+@media(max-width:650px){.upload-form{padding:20px}.upload-actions{align-items:stretch;flex-direction:column}.upload-actions .button{justify-content:center}.upload-drop{min-height:180px}}
