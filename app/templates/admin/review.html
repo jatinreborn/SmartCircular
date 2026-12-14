@@ -23,7 +23,7 @@
     {% if circular.publication_status != 'PUBLISHED' and circular.extracted_text %}
     <form method="post" action="{{ url_for('admin.rerun_analysis', circular_id=circular.id) }}" data-busy-form data-busy-label="Generating draft…">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button secondary" type="submit"><i data-lucide="refresh-cw"></i>Regenerate draft</button>
+      <button class="button secondary" type="submit"><i data-lucide="sparkles"></i>{{ 'Regenerate summary & checklist' if circular.generated_summary else 'Generate summary & checklist' }}</button>
     </form>
     {% endif %}
   </div>
