@@ -5,6 +5,9 @@ function sortRecipientRows() {
   const rows = Array.from(body.querySelectorAll("tr")).filter(row =>
     row.querySelector(".recipient-check")
   );
+  rows.forEach(row => {
+    row.classList.toggle("is-selected", row.querySelector(".recipient-check").checked);
+  });
   rows.sort((a, b) => {
     const aSelected = a.querySelector(".recipient-check").checked;
     const bSelected = b.querySelector(".recipient-check").checked;
