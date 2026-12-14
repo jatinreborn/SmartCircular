@@ -386,3 +386,77 @@ i[data-lucide="shield-check"]::before{content:"✓"}
   .upload-footer{align-items:stretch;flex-direction:column;margin-left:-18px;margin-right:-18px;padding:17px 18px}
   .upload-submit{width:100%;justify-content:center}
 }
+
+
+/* Student workspace refinement */
+.student-theme .main{background-color:#f7f8fc;background-image:radial-gradient(circle at 1px 1px,rgba(99,91,164,.075) 1px,transparent 0),linear-gradient(135deg,rgba(238,235,255,.58),transparent 42%);background-size:22px 22px,100% 100%}
+.student-theme .topbar{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.88);backdrop-filter:blur(14px)}
+.student-theme .sidebar{box-shadow:8px 0 30px rgba(30,38,76,.025)}
+.student-theme .sidebar nav a{padding:12px 13px;border-radius:10px;transition:background .18s,color .18s,transform .18s}
+.student-theme .sidebar nav a:hover{transform:translateX(2px)}
+.student-welcome{margin:34px 42px 22px;padding:30px 34px;min-height:214px;border-radius:20px;display:flex;justify-content:space-between;align-items:center;gap:24px;overflow:hidden;position:relative;color:#f3f4ff;background:linear-gradient(115deg,#151f3b 0%,#202d50 62%,#34336a 100%);box-shadow:0 18px 38px rgba(27,35,75,.13)}
+.student-welcome:before{content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(197,190,255,.14);border-radius:50%;right:90px;top:-220px;box-shadow:0 0 0 28px rgba(197,190,255,.035),0 0 0 58px rgba(197,190,255,.025)}
+.student-welcome:after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;right:210px;bottom:-125px;background:rgba(151,132,244,.17);filter:blur(2px)}
+.student-welcome>div:first-child{position:relative;z-index:1}
+.student-welcome .eyebrow{color:#aaa4ff}
+.student-welcome h1{font-size:29px;letter-spacing:-1px;margin:9px 0}
+.student-welcome p:not(.eyebrow){color:#bdc7df;font-size:13px;margin:0 0 19px}
+.student-welcome .button{background:#fff;color:#202b4a;border:0}
+.welcome-meta{position:relative;z-index:1;min-width:180px;min-height:142px;padding:20px 22px;border:1px solid rgba(220,222,255,.19);border-radius:15px;background:rgba(255,255,255,.07);backdrop-filter:blur(8px);display:flex;flex-direction:column;justify-content:center}
+.welcome-meta small,.welcome-meta>span:last-child{color:#c4cbe0;font-size:10px;letter-spacing:.3px}
+.welcome-meta strong{font-size:42px;line-height:1.15;margin:7px 0 1px}
+.welcome-orbit{position:absolute;width:54px;height:54px;border:1px solid rgba(188,179,255,.42);border-radius:50%;right:17px;top:16px}
+.student-theme .student-summary{margin:0 42px 22px}
+.student-theme .student-summary article{border-color:#e6e7f1;box-shadow:0 8px 24px rgba(34,43,82,.045);transition:transform .18s,box-shadow .18s}
+.student-theme .student-summary article:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(34,43,82,.08)}
+.student-dashboard-grid{margin-top:0!important}
+.student-theme .panel{border-color:#e7e8f1;box-shadow:0 10px 28px rgba(34,43,82,.045)}
+.student-theme .panel-head{align-items:center}
+.student-theme .panel-head .eyebrow{margin-bottom:5px}
+.student-theme .panel-head h2{font-size:17px}
+.student-theme .circular-card{padding:16px 2px}
+.student-theme .circular-card:hover strong{color:#6758c7}
+.student-theme .circular-card small{display:block;margin-top:5px}
+.student-list-head{align-items:center}
+.notice-count{display:flex;align-items:baseline;gap:6px;padding:9px 13px;border:1px solid #e7e3f4;border-radius:11px;background:rgba(255,255,255,.82);font-weight:800;color:#6556bd}
+.notice-count small{font-size:10px;font-weight:600;color:var(--muted)}
+.student-search{align-items:center}
+.student-search input{max-width:430px;min-height:42px;border-radius:10px}
+.student-search button{min-height:42px}
+.student-circular-grid{align-items:stretch}
+.student-circular{min-height:255px;padding:20px;border-color:#e6e4f0;box-shadow:0 8px 24px rgba(34,43,82,.035);position:relative;overflow:hidden}
+.student-circular:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#6e68dc,#b39be9);opacity:.75}
+.student-circular:hover{transform:translateY(-4px);box-shadow:0 16px 32px rgba(34,43,82,.09);border-color:#d9d5ed}
+.student-card-top{display:flex;justify-content:space-between;align-items:center}
+.student-card-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#f0edff;color:#6c5ed0}
+.student-card-icon svg{width:17px;height:17px}
+.student-circular h2{font-size:16px;line-height:1.4;margin:17px 0 8px}
+.student-circular p{font-size:12px;line-height:1.65}
+.student-card-meta{display:flex;gap:14px;flex-wrap:wrap;padding-top:14px;margin-top:14px;border-top:1px solid #eef0f5;color:#7b849d;font-size:10px}
+.student-card-meta span{display:flex;align-items:center;gap:5px}
+.student-card-meta svg{width:13px;height:13px;color:#8171d4}
+.student-circular .read-link{margin-top:15px}
+.assignment-context{margin:0 42px 20px;padding:14px 17px;border:1px solid #e5e2f1;border-radius:13px;background:rgba(255,255,255,.82);display:flex;gap:12px;align-items:flex-start}
+.assignment-context>svg{width:19px;height:19px;color:#6c5ed0;flex:0 0 auto;margin-top:1px}
+.assignment-context strong{font-size:12px}
+.assignment-context p{font-size:11px;color:var(--muted);margin:4px 0 0;line-height:1.6}
+.assignment-context p span{display:block;margin-top:4px}
+.main-detail .check-list li{align-items:flex-start;padding:8px 10px;border:1px solid #edf0f5;border-radius:9px;background:#fcfcfe}
+.main-detail .check-list li>span{display:block;font-size:12px}
+.main-detail .check-list li small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.detail-grid aside .panel{position:relative}
+@media(max-width:900px){
+ .student-welcome,.student-theme .student-summary{margin-left:20px;margin-right:20px}
+ .student-welcome{padding:25px;min-height:190px}
+ .welcome-meta{min-width:145px}
+ .assignment-context{margin-left:20px;margin-right:20px}
+}
+@media(max-width:580px){
+ .student-welcome{display:block;padding:24px;margin-top:24px}
+ .student-welcome h1{font-size:24px}
+ .welcome-meta{margin-top:22px;min-height:110px}
+ .student-theme .student-summary{margin-top:0}
+ .student-list-head{align-items:flex-start}
+ .student-search input{max-width:none;width:100%}
+ .student-card-meta{gap:9px}
+}
