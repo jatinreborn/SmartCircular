@@ -11,7 +11,8 @@ from flask_login import current_user
 from sqlalchemy import desc, func, or_
 from werkzeug.utils import secure_filename
 
-from ..ai import AIAnalysisError, analyze_circular\nfrom ..ai.service import local_fallback_analysis
+from ..ai import AIAnalysisError, analyze_circular
+from ..ai.service import local_fallback_analysis
 from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
