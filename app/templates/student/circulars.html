@@ -1,3 +1,14 @@
 {% extends 'base.html' %}{% block title %}My circulars · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">MY CIRCULARS</p><h1>Relevant to you.</h1><p>Only reviewed and published notices assigned to your profile appear here.</p></div></div><form class="filter-row"><input name="q" value="{{ search }}" placeholder="Search my circulars"><button class="button secondary">Search</button></form><section class="card-grid">{% for circular in circulars %}<a class="student-circular" href="{{ url_for('student.circular_detail', circular_id=circular.id) }}"><span class="tag">PUBLISHED {{ circular.published_at.strftime('%d %b') }}</span><h2>{{ circular.title }}</h2><p>{{ circular.generated_summary }}</p><span class="read-link">Open details <i data-lucide="arrow-up-right"></i></span></a>{% else %}<div class="empty panel"><i data-lucide="search-x"></i><h3>No matching circulars</h3><p>Try a different search, or check again when an administrator publishes a notice for you.</p></div>{% endfor %}</section>
+<div class="page-head student-list-head"><div><p class="eyebrow">YOUR NOTICEBOARD</p><h1>My circulars</h1><p>Every published notice assigned to your student profile.</p></div><span class="notice-count">{{ circulars|length }} <small>notices</small></span></div>
+<form class="filter-row student-search"><input name="q" value="{{ search }}" placeholder="Search by title or summary"><button class="button secondary"><i data-lucide="search"></i> Search</button></form>
+<section class="card-grid student-circular-grid">
+{% for circular in circulars %}
+<a class="student-circular" href="{{ url_for('student.circular_detail', circular_id=circular.id) }}">
+  <div class="student-card-top"><span class="tag">PUBLISHED {{ circular.published_at.strftime('%d %b') }}</span><span class="student-card-icon"><i data-lucide="file-text"></i></span></div>
+  <h2>{{ circular.title }}</h2><p>{{ circular.generated_summary or 'Open the notice to review the full details.' }}</p>
+  <div class="student-card-meta"><span><i data-lucide="paperclip"></i>{{ circular.document_requirements|length }} documents</span><span><i data-lucide="calendar"></i>{{ circular.deadlines|length }} dates</span></div>
+  <span class="read-link">View notice <i data-lucide="arrow-up-right"></i></span>
+</a>
+{% else %}<div class="empty panel"><i data-lucide="search-x"></i><h3>No matching circulars</h3><p>Try a different search, or check again when an administrator publishes a notice for you.</p></div>{% endfor %}
+</section>
 {% endblock %}
