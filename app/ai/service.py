@@ -26,7 +26,7 @@ def analyze_circular(text: str, candidates: StructuredExtraction) -> tuple[Analy
         )
         return validate_analysis(payload), "gemini"
     except (RuntimeError, ValueError, TimeoutError) as exc:
-        raise AIAnalysisError("AI analysis failed. The draft was not changed; retry or enable demo mode explicitly.") from exc
+        raise AIAnalysisError(str(exc)) from exc
 
 
 def _mock_analysis(candidates: StructuredExtraction) -> Analysis:
