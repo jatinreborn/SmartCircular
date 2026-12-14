@@ -72,15 +72,27 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-  const enabled = document.getElementById("cgpa-enabled");
-  const slider = document.getElementById("minimum-cgpa");
-  const output = document.getElementById("cgpa-value");
-  if (!enabled || !slider || !output) return;
-  const refreshCgpa = () => {
-    slider.disabled = !enabled.checked;
-    output.textContent = enabled.checked ? Number(slider.value).toFixed(1) : "No minimum";
-  };
-  enabled.addEventListener("change", refreshCgpa);
-  slider.addEventListener("input", refreshCgpa);
-  refreshCgpa();
+  ["minimum", "maximum"].forEach(kind => {
+    const enabled = document.getElementById(kind === "minimum" ? "min-cgpa-enabled" : "max-cgpa-enabled");
+    const slider = document.getElementById(kind + "-cgpa");
+    const number = document.getElementById(kind + "-cgpa-number");
+    if (!enabled || !slider || !number) return;
+
+    const sync = (source) => {
+      const active = enabled.checked;
+      slider.disabled = !active;
+      number.disabled = !active;
+      if (active && source) {
+        const value = Math.min(10, Math.max(0, Number(source.value)));
+        slider.value = value;
+        number.value = value.toFixed(1);
+      }
+    };
+    enabled.addEventListener("change", () => sync(slider));
+    slider.addEventListener("input", () => sync(slider));
+    number.addEventListener("input", () => {
+      if (number.value !== "") sync(number);
+    });
+    sync(null);
+  });
 });
