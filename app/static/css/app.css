@@ -499,3 +499,23 @@ i[data-lucide="shield-check"]::before{content:"✓"}
 .cgpa-number{width:86px;height:38px;padding:0 8px;border:1px solid #e2e5ef;border-radius:9px;background:#fff;color:#35415e;font:700 12px inherit;text-align:center}
 .cgpa-number:disabled{background:#f6f7fa;color:#a3aabc}
 @media(max-width:720px){.eligibility-editor{grid-template-columns:1fr}.cgpa-range-field{grid-column:auto}.cgpa-limit-grid{grid-template-columns:1fr}}
+
+
+/* Circular review: polished inline date editor */
+.deadline-review-item{align-items:flex-start;gap:13px;padding:16px 0}
+.deadline-review-content{flex:1;min-width:0}
+.deadline-review-content>strong{display:block;color:#263452;font-size:12px;line-height:1.5}
+.deadline-review-content>p{font-size:11px;line-height:1.55;color:#7b879f;margin:4px 0 7px}
+.deadline-review-content>small{display:block;font-size:10px;color:#8b96ab;line-height:1.5}
+.deadline-edit{margin-top:9px}
+.deadline-edit>summary{display:inline-flex;min-height:34px;padding:7px 11px;font-size:11px;cursor:pointer;list-style:none}
+.deadline-edit>summary::-webkit-details-marker{display:none}
+.deadline-edit>summary::marker{content:""}
+.deadline-edit[open]>summary{border-color:#c9c8f0;background:#f7f6ff;color:#5756bd}
+.deadline-edit-form{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:12px;padding:15px;border:1px solid #e8e9f3;border-radius:12px;background:linear-gradient(145deg,#fbfbff,#f6f7fc)}
+.deadline-edit-form label{display:flex;flex-direction:column;gap:6px;margin:0;color:#56627d;font-size:10px;font-weight:800;letter-spacing:.2px}
+.deadline-edit-form label:last-of-type{grid-column:1/-1}
+.deadline-edit-form input,.deadline-edit-form select{display:block;width:100%;min-width:0;height:38px;margin:0;padding:0 10px;border:1px solid #e1e5ef;border-radius:8px;background:#fff;color:#293653;font:500 11px Manrope,Arial,sans-serif;outline:none}
+.deadline-edit-form input:focus,.deadline-edit-form select:focus{border-color:#8985df;box-shadow:0 0 0 3px #efeeff}
+.deadline-edit-form button{grid-column:1/-1;justify-self:start;min-height:36px;padding:8px 13px;font-size:11px}
+@media(max-width:580px){.deadline-edit-form{grid-template-columns:1fr}.deadline-edit-form label:last-of-type,.deadline-edit-form button{grid-column:auto}}
