@@ -39,3 +39,17 @@ def test_student_cannot_open_unpublished_circular(app, client):
         circular_id = circular.id
     client.post("/login", data={"email": "student@test.local", "password": "secret"})
     assert client.get(f"/student/circulars/{circular_id}").status_code == 404
+
+
+def test_local_fallback_uses_only_source_sentences():
+    from app.ai.service import local_fallback_analysis
+
+    source = (
+        "The Student Project Grant supports undergraduate teams. "
+        "Eligible students must belong to CSE or AIDS branches. "
+        "Submit the application by 22 January 2027."
+    )
+    analysis = local_fallback_analysis(source)
+    assert "Student Project Grant" in analysis.summary
+    assert "22 January 2027" in analysis.summary
+    assert "Gemini was unavailable" in analysis.warnings[0]
