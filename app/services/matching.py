@@ -18,13 +18,9 @@ def suggest_recipients(eligibility: CircularEligibility | None, students: list[S
         return [MatchResult(student, False, "No reviewed eligibility criteria are available.") for student in students]
     branches = {item.strip().upper() for item in (eligibility.branches_csv or "").split(",") if item.strip()}
     semesters = {int(item) for item in (eligibility.semesters_csv or "").split(",") if item.strip().isdigit()}
-    excluded_branches = {item.strip().upper() for item in (eligibility.exclusions or "").split(",") if item.strip()}
     results = []
     for student in students:
         reasons = []
-        if student.branch.upper() in excluded_branches:
-            results.append(MatchResult(student, False, f"Excluded branch: {student.branch}."))
-            continue
         if branches and student.branch.upper() not in branches:
             results.append(MatchResult(student, False, f"Branch {student.branch} is not in the stated eligible branches."))
             continue
@@ -39,6 +35,14 @@ def suggest_recipients(eligibility: CircularEligibility | None, students: list[S
                 results.append(MatchResult(student, False, f"CGPA {student.cgpa:.2f} is below {eligibility.minimum_cgpa:.2f}."))
                 continue
             reasons.append(f"CGPA {student.cgpa:.2f} meets the minimum.")
+        if eligibility.maximum_cgpa is not None:
+            if student.cgpa is None:
+                results.append(MatchResult(student, False, "CGPA is missing for an explicit CGPA requirement."))
+                continue
+            if student.cgpa > eligibility.maximum_cgpa:
+                results.append(MatchResult(student, False, f"CGPA {student.cgpa:.2f} exceeds the maximum of {eligibility.maximum_cgpa:.2f}."))
+                continue
+            reasons.append(f"CGPA {student.cgpa:.2f} is within the maximum.")
         reasons.append("All branches" if not branches else f"Branch {student.branch} matches")
         if semesters:
             reasons.append(f"semester {student.semester} matches")
