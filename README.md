@@ -7,7 +7,7 @@ SmartCircular is a college circular management and student action-support protot
 ## Included
 
 - Flask application factory, SQLAlchemy models, hashed-password sign-in, CSRF protection and backend role authorization.
-- Admin workflow: upload → PDF/OCR extraction → candidate facts → Gemini or labelled mock draft → review → recipient choices → explicit publication.
+- Admin workflow: upload → PDF/OCR extraction → candidate facts → Gemini-generated or clearly labelled mock summary → review → recipient choices → explicit publication.
 - PyMuPDF digital-PDF extraction, optional Tesseract/Pillow OCR for scans, and conservative regex/spaCy candidate extraction.
 - Provider-isolated Gemini JSON analysis. No key means visibly labelled mock mode; a real-provider failure preserves the draft rather than silently becoming mock output.
 - Deterministic profile matching. Student profiles are never sent to AI.
@@ -86,7 +86,7 @@ When OCR is unavailable, the upload is retained and an actionable error is displ
 | Role | Email | Password |
 |---|---|---|
 | Administrator | `admin@smartcircular.demo` | `Admin@123` |
-| Student | `student01@smartcircular.demo` | `Student@123` |
+| Student | `student001@smartcircular.demo` | `Student@123` |
 
 These credentials are for development demonstrations only. Student accounts use `student001@smartcircular.demo` through `student200@smartcircular.demo`, with the shared demo password `Student@123`.
 
