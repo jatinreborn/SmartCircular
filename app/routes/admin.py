@@ -16,7 +16,7 @@ from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
                       CircularDocumentRequirement, CircularEligibility,
-                      CircularRecipient, StudentProfile)
+                      CircularRecipient, StudentProfile, User)
 from ..services.circular_service import archive_circular, audit, publish_circular
 from ..services.document_processor import DocumentProcessingError, extract_document
 from ..services.information_extractor import extract_candidates
@@ -309,10 +309,10 @@ def _filtered_students(query):
     }
     if filters["search"]:
         term = f"%{filters['search']}%"
-        query = query.join(StudentProfile.user).filter(or_(
+        query = query.filter(or_(
             StudentProfile.full_name.ilike(term),
             StudentProfile.usn.ilike(term),
-            StudentProfile.user.has()
+            StudentProfile.user.has(User.email.ilike(term)),
         ))
     if filters["branch"]:
         query = query.filter(func.upper(StudentProfile.branch) == filters["branch"])
