@@ -483,3 +483,19 @@ i[data-lucide="shield-check"]::before{content:"✓"}
 .cgpa-control output{display:grid;place-items:center;min-width:76px;height:38px;padding:0 9px;border:1px solid #e7e3f5;border-radius:10px;background:#f6f4ff;color:#5e56bd;font-size:13px;font-weight:800}
 .field-help{margin:12px 0 0}
 @media(max-width:720px){.eligibility-editor{grid-template-columns:1fr;gap:14px}}
+
+
+/* Compact eligibility controls with paired CGPA limits. */
+.eligibility-editor{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}
+.eligibility-field{padding:20px;min-height:0}
+.choice-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,max-content));align-content:start;gap:9px}
+.choice-chip span{justify-content:center;min-width:76px}
+.cgpa-range-field{grid-column:1/-1}
+.cgpa-limit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.cgpa-limit{min-width:0;padding:14px;border:1px solid #ececf4;border-radius:11px;background:#fff}
+.cgpa-limit .toggle-choice{margin:0 0 12px;font-size:12px;font-weight:700}
+.cgpa-control{gap:12px}
+.cgpa-control input[type=range]{min-width:0;flex:1}
+.cgpa-number{width:86px;height:38px;padding:0 8px;border:1px solid #e2e5ef;border-radius:9px;background:#fff;color:#35415e;font:700 12px inherit;text-align:center}
+.cgpa-number:disabled{background:#f6f7fa;color:#a3aabc}
+@media(max-width:720px){.eligibility-editor{grid-template-columns:1fr}.cgpa-range-field{grid-column:auto}.cgpa-limit-grid{grid-template-columns:1fr}}
