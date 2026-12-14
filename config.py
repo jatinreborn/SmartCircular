@@ -42,3 +42,4 @@ class TestConfig(Config):
     AI_ENABLED = False
     GEMINI_API_KEY = ""
     GROQ_API_KEY = ""
+    GROQ_API_KEY = ""
