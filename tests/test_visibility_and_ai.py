@@ -52,7 +52,7 @@ def test_local_fallback_uses_only_source_sentences():
     analysis = local_fallback_analysis(source)
     assert "Student Project Grant" in analysis.summary
     assert "22 January 2027" in analysis.summary
-    assert "Gemini was unavailable" in analysis.warnings[0]
+    assert "configured AI provider was unavailable" in analysis.warnings[0]
 
 
 
