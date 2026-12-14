@@ -200,6 +200,15 @@ def recipients(circular_id: int):
         flash("Recipient choices saved for the students in the current filtered view.", "success")
         return redirect(url_for("admin.recipients", circular_id=circular.id, q=filters["search"], branch=filters["branch"], semester=filters["semester"], section=filters["section"], academic_year=filters["academic_year"], min_cgpa=filters["min_cgpa"], max_cgpa=filters["max_cgpa"]))
     selected_ids = {item.student_id for item in circular.recipients if item.matching_status == "selected"}
+    # Sort on the server as well as in the browser so selected recipients always
+    # appear first, even if JavaScript or the icon CDN fails to load.
+    suggested = dict(sorted(
+        suggested.items(),
+        key=lambda item: (
+            item[0] not in selected_ids,
+            item[1].student.full_name.casefold(),
+        ),
+    ))
     eligible_count = sum(1 for result in suggested.values() if result.eligible)
     selected_in_view = len(selected_ids.intersection(suggested.keys()))
     return render_template(
