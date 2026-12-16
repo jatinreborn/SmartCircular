@@ -112,3 +112,13 @@ Tests cover authentication, password hashing, role restrictions, date classifica
 - No email, SMS, WhatsApp, or push delivery; dashboard tasks/deadlines are the current notification surface.
 - OCR and AI outputs must always be reviewed by an administrator.
 - Production needs HTTPS, secret management, backups, rate limiting, migration revisions and a security review.
+
+## Benift of SmartCircular
+
+- Centralized Information: All important college circulars are available in one platform.
+- Personalized Access: Students receive circulars based on their profiles and eligibility.
+- AI-Powered Summaries: Long circulars can be converted into easy-to-understand summaries.
+- Deadline Tracking: Important dates and deadlines are easier to identify.
+- Action Management: Students can track and complete tasks associated with circulars.
+- Admin Control: Administrators review and approve circulars before publishing them.
+
