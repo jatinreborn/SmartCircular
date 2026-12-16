@@ -107,7 +107,7 @@ python -m pytest -q
 
 Tests cover authentication, password hashing, role restrictions, date classification, matching and publication/task creation.
 
-## Prototype limits
+## Prototype limits 
 
 - No email, SMS, WhatsApp, or push delivery; dashboard tasks/deadlines are the current notification surface.
 - OCR and AI outputs must always be reviewed by an administrator.
