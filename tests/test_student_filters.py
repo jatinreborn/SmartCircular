@@ -62,7 +62,8 @@ def test_filtered_recipient_save_preserves_selections_outside_current_view(app, 
 
     response = client.post(
         f"/admin/circulars/{circular_id}/recipients?branch=AIDS",
-        data={"branch": "AIDS", "student_ids": str(aids_id)},
+        data={"branch": "AIDS", "student_ids": str(aids_id),
+              "draft_version": ordered.text.split('name="draft_version" value="')[1].split('"')[0]},
         follow_redirects=True,
     )
     assert response.status_code == 200

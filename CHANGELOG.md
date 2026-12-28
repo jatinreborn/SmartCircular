@@ -4,6 +4,14 @@ All notable implementation changes should be recorded here.
 
 ## Unreleased
 
+### Phase 3D — Extraction accuracy and review reliability
+- Classified each date from nearby evidence. Added Indian and ISO formats, explicit examination dates and administrator resolution of invalid or uncertain dates.
+- Added list, range and Roman semester parsing, branch aliases and exclusions, inclusive and strict CGPA limits, and warnings for unsupported eligibility. Missing or unsupported rules pause automatic suggestions.
+- Preserved recipient choices across eligibility changes and required explicit reconfirmation. Added draft versions to prevent stale edits and publication from older tabs.
+- Bounded long provider input to ordered excerpts in one prompt. Retained full deterministic analysis, visible warnings and saved corrections on failure.
+- Clarified inherited task dates, reduced repeated student queries and avoided full notice text in list and reporting queries. Added an [offline synthetic evaluation](EXTRACTION_EVALUATION.md). No schema upgrade is needed beyond Phase 3C.
+
+
 ### Phase 3C — Review, student tools and reporting
 - Enforced saved review, verified dates, selected recipients and explicit approval. Added per-action due dates, evidence-preserving edits, local excerpts on upload failure and protected revision publication.
 - Added recipient opening history, personal unread and saved states, matching explanations, advanced filters, calendar and ICS, and in-app notifications.

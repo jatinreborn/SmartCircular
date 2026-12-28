@@ -9,6 +9,21 @@ from .prompts import ANALYSIS_PROMPT
 from .schemas import Analysis, validate_analysis
 
 
+SOURCE_LIMIT = 30_000
+PARTIAL_WARNING = ("Partial analysis. The provider received selected excerpts only. "
+                   "Check omitted sections against the full original before publishing.")
+
+
+def provider_source(text: str) -> str:
+    """One bounded request with non-overlapping excerpts in source order."""
+    if len(text) <= SOURCE_LIMIT:
+        return text
+    marker = "\n[Source section omitted. Do not infer missing details.]\n"
+    width = (SOURCE_LIMIT - 2 * len(marker)) // 3
+    middle = (len(text) - width) // 2
+    return marker.join((text[:width], text[middle:middle + width], text[-width:]))
+
+
 class AIAnalysisError(Exception):
     pass
 
@@ -19,7 +34,7 @@ def analyze_circular(text: str, candidates: StructuredExtraction) -> tuple[Analy
         return _mock_analysis(candidates), "mock"
 
     provider_name = current_app.config["AI_PROVIDER"].strip().lower()
-    prompt = ANALYSIS_PROMPT.replace("{circular_text}", text[:30000])
+    prompt = ANALYSIS_PROMPT.replace("{circular_text}", provider_source(text))
     try:
         if provider_name == "groq":
             key = current_app.config["GROQ_API_KEY"]
@@ -32,7 +47,10 @@ def analyze_circular(text: str, candidates: StructuredExtraction) -> tuple[Analy
         if not key:
             raise AIAnalysisError(f"{provider_name.title()} API key is missing. Check your .env file.")
         payload = provider.generate(prompt)
-        return validate_analysis(payload), provider_name
+        analysis = validate_analysis(payload)
+        if len(text) > SOURCE_LIMIT:
+            analysis.warnings.append(PARTIAL_WARNING)
+        return analysis, provider_name
     except AIAnalysisError:
         raise
     except (RuntimeError, ValueError, TimeoutError) as exc:
@@ -46,8 +64,11 @@ def _mock_analysis(candidates: StructuredExtraction) -> Analysis:
         eligibility.append("Branches: " + ", ".join(candidates.branches))
     if candidates.semesters:
         eligibility.append("Semesters: " + ", ".join(map(str, candidates.semesters)))
-    if candidates.minimum_cgpa is not None:
-        eligibility.append(f"Minimum CGPA: {candidates.minimum_cgpa:.2f}")
+    for side, comparator in (("minimum", ">"), ("maximum", "<")):
+        value = getattr(candidates, side + "_cgpa")
+        if value is not None:
+            operator = comparator if getattr(candidates, side + "_exclusive") else comparator + "="
+            eligibility.append(f"CGPA {operator} {value:g}")
     return Analysis(
         title=title,
         summary="DEMO / MOCK AI OUTPUT — review this draft against the original circular before publishing.",

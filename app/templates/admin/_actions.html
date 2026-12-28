@@ -13,7 +13,7 @@
   {% if a and a.source_text %}<small>Source · {{ a.source_text }}</small>{% endif %}
 </div>
 {% endmacro %}
-<p>Action dates count toward expiration. Leave blank to use the final deadline.</p>
+<p>Action dates count toward expiration. Leave blank or clear a date to inherit the final deadline. Without a final deadline, the action stays undated.</p>
 <input type="hidden" name="checklist" value="1">
 <div id="action-rows">{% for a in circular.actions %}{{ action_row(a) }}{% endfor %}</div>
 {% if not published %}

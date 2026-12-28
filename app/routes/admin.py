@@ -6,31 +6,39 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user
 from sqlalchemy import desc, func, or_
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import defer, joinedload
 from werkzeug.utils import secure_filename
 
 from ..ai import AIAnalysisError, analyze_circular
-from ..ai.service import local_fallback_analysis
+from ..ai.service import SOURCE_LIMIT, local_fallback_analysis
 from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
                       CircularDocumentRequirement, CircularEligibility,
                       CircularRecipient, Revision, StudentProfile, User, utc_timestamp)
-from ..services.circular_service import DRAFTS, archive_circular, audit, edit_actions, publication_issues, publish_circular
+from ..services.circular_service import (DRAFTS, SELECTED, archive_circular, audit, draft_version,
+                                        edit_actions, publication_issues, publish_circular)
 from ..services.document_processor import DocumentProcessingError, extract_document
 from ..services.information_extractor import extract_candidates
-from ..services.matching import suggest_recipients
+from ..services.academic import valid_range
+from ..services.matching import (candidate_eligibility, criteria_key, rules_for,
+                                 store_rules, suggest_recipients)
 
 admin_bp = Blueprint("admin", __name__)
+
+
+def _notice_list():
+    return Circular.query.options(defer(Circular.extracted_text), defer(Circular.detailed_summary),
+                                  defer(Circular.generated_summary))
 
 
 @admin_bp.before_request
 def lock_draft():
     """Serialize edits and publication even on SQLite, which ignores FOR UPDATE."""
-    if request.method != "POST" or request.endpoint not in {
+    if request.endpoint not in {
         "admin.review_circular", "admin.update_deadline", "admin.rerun_analysis",
         "admin.recipients", "admin.publish", "admin.manage_dates",
     }:
@@ -38,6 +46,9 @@ def lock_draft():
     if not current_user.is_authenticated or not current_user.is_admin:
         return
     key = request.view_args["circular_id"]
+    if request.method != "POST":
+        g.draft_version = draft_version(key)
+        return
     locked = Circular.query.filter(Circular.id == key, Circular.publication_status.in_(DRAFTS),
                                    Circular.processing_status != "FAILED").update(
         {Circular.id: Circular.id, Circular.updated_at: Circular.updated_at}, synchronize_session=False)
@@ -47,19 +58,25 @@ def lock_draft():
         flash("Only editable drafts can be reviewed or published.", "warning")
         return redirect(url_for("admin.review_circular", circular_id=key))
     db.session.expire_all()
+    if request.form.get("draft_version") != draft_version(key, lock=True):
+        db.session.rollback()
+        flash("This draft changed or the form expired. Review the latest version and try again.", "warning")
+        return redirect(url_for("admin.review_circular", circular_id=key))
 
 
 @admin_bp.get("/")
 @admin_required
 def dashboard():
+    counts = dict(db.session.query(Circular.publication_status, func.count(Circular.id))
+                  .group_by(Circular.publication_status).all())
     stats = {
-        "total": Circular.query.count(),
-        "published": Circular.query.filter_by(publication_status="PUBLISHED").count(),
-        "review": Circular.query.filter(Circular.publication_status.in_(DRAFTS)).count(),
+        "total": sum(counts.values()),
+        "published": counts.get("PUBLISHED", 0),
+        "review": sum(counts.get(status, 0) for status in DRAFTS),
         "students": StudentProfile.query.count(),
     }
-    recent = Circular.query.order_by(desc(Circular.updated_at)).limit(6).all()
-    queue = Circular.query.filter(Circular.publication_status.in_(DRAFTS)).order_by(
+    recent = _notice_list().order_by(desc(Circular.updated_at)).limit(6).all()
+    queue = _notice_list().filter(Circular.publication_status.in_(DRAFTS)).order_by(
         desc(Circular.created_at)).limit(4).all()
     activity = AuditLog.query.order_by(desc(AuditLog.timestamp)).limit(5).all()
     return render_template("admin/dashboard.html", stats=stats, recent=recent, queue=queue, activity=activity)
@@ -68,7 +85,7 @@ def dashboard():
 @admin_bp.route("/circulars", methods=["GET"])
 @admin_required
 def circulars():
-    query = Circular.query
+    query = _notice_list()
     search = request.args.get("q", "").strip()
     status = request.args.get("status", "").strip()
     if search:
@@ -77,7 +94,9 @@ def circulars():
         query = query.filter(Circular.publication_status.in_(DRAFTS))
     elif status:
         query = query.filter_by(publication_status=status)
-    page = query.order_by(desc(Circular.updated_at)).paginate(page=request.args.get("page", 1, type=int), per_page=12, error_out=False)
+    page = query.order_by(desc(Circular.updated_at)).paginate(
+        page=request.args.get("page", 1, type=int), per_page=12, error_out=False, count=False)
+    page.total = query.with_entities(func.count(Circular.id)).scalar()
     return render_template("admin/circulars.html", page=page, search=search, status=status)
 
 
@@ -175,6 +194,8 @@ def review_circular(circular_id: int):
         circular.generated_summary = request.form.get("summary", "").strip()
         circular.detailed_summary = request.form.get("detailed_summary", "").strip()
         criteria = circular.eligibility or CircularEligibility(circular=circular)
+        previous_key = criteria_key(criteria)
+        rules = rules_for(criteria)
         db.session.add(criteria)
         criteria.branches_csv = ",".join(request.form.getlist("branches"))
         criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
@@ -186,12 +207,24 @@ def review_circular(circular_id: int):
             db.session.rollback()
             flash("Enter a CGPA between 0 and 10 for each enabled limit.", "danger")
             return redirect(request.url)
-        if minimum_cgpa is not None and maximum_cgpa is not None and minimum_cgpa > maximum_cgpa:
+        rules["minimum_exclusive"] = minimum_cgpa is not None and request.form.get("minimum_exclusive") == "yes"
+        rules["maximum_exclusive"] = maximum_cgpa is not None and request.form.get("maximum_exclusive") == "yes"
+        if not valid_range(minimum_cgpa, maximum_cgpa, rules["minimum_exclusive"], rules["maximum_exclusive"]):
             db.session.rollback()
-            flash("Minimum CGPA cannot be greater than maximum CGPA.", "danger")
+            flash("The CGPA range must admit at least one value between 0 and 10.", "danger")
             return redirect(url_for("admin.review_circular", circular_id=circular.id))
         criteria.minimum_cgpa = minimum_cgpa
         criteria.maximum_cgpa = maximum_cgpa
+        if request.form.get("replace_rules") == "yes":
+            rules.update(warnings=[], legacy_text="", excluded_branches=[], excluded_semesters=[], state="unrestricted")
+            criteria.academic_years_csv = None
+        if rules["state"] != "unsupported":
+            if (criteria.branches_csv or criteria.semesters_csv or minimum_cgpa is not None
+                    or maximum_cgpa is not None or rules["excluded_branches"] or rules["excluded_semesters"]):
+                rules["state"] = "restricted"
+            elif rules["state"] == "restricted":
+                rules["state"] = "unrestricted"
+        store_rules(criteria, rules)
         criteria.verification_status = "reviewed"
         for item in list(circular.document_requirements):
             db.session.delete(item)
@@ -203,6 +236,10 @@ def review_circular(circular_id: int):
             db.session.rollback()
             flash(str(exc), "danger")
             return redirect(request.url)
+        if previous_key != criteria_key(criteria):
+            for recipient in circular.recipients:
+                if recipient.matching_status in SELECTED:
+                    recipient.matching_status = "selected_stale"
         circular.reviewed_at = utc_timestamp()
         circular.processing_status = "PENDING_REVIEW"
         audit(current_user.id, "review_saved", "circular", circular.id)
@@ -219,8 +256,11 @@ def review_circular(circular_id: int):
         for value in (circular.eligibility.semesters_csv or "").split(","):
             if value.strip().isdecimal() and int(value) not in semester_options:
                 semester_options.append(int(value))
-    selected_count = CircularRecipient.query.filter_by(circular_id=circular.id, matching_status="selected").count()
-    return render_template("admin/review.html", circular=circular, selected_count=selected_count, issues=publication_issues(circular),
+    selected_count = sum(r.matching_status in SELECTED for r in circular.recipients)
+    return render_template("admin/review.html", circular=circular, rules=rules_for(circular.eligibility),
+                           partial_analysis=(len(circular.extracted_text or "") > SOURCE_LIMIT
+                                             and circular.ai_mode in {"gemini", "groq"}),
+                           selected_count=selected_count, issues=publication_issues(circular),
                            branch_options=branch_options, semester_options=semester_options)
 
 
@@ -286,9 +326,11 @@ def update_deadline(circular_id: int, deadline_id: int):
     deadline.description = request.form.get("description", "").strip()[:255] or None
     deadline.verification_status = "reviewed"
     audit(current_user.id, "deadline_edited", "circular", circular.id, f"Updated date candidate {deadline.id}")
+    db.session.flush()
+    saved_version = draft_version(circular.id)
     db.session.commit()
     flash("Date updated and marked as verified. Check it against the original notice before publication.", "success")
-    return redirect(url_for("admin.review_circular", circular_id=circular.id))
+    return redirect(url_for("admin.review_circular", circular_id=circular.id, saved=saved_version))
 
 
 @admin_bp.post("/circulars/<int:circular_id>/analyze")
@@ -321,16 +363,23 @@ def rerun_analysis(circular_id: int):
 @admin_bp.route("/circulars/<int:circular_id>/recipients", methods=["GET", "POST"])
 @admin_required
 def recipients(circular_id: int):
-    circular = db.get_or_404(Circular, circular_id)
+    circular = _notice_list().filter_by(id=circular_id).first_or_404()
     if circular.publication_status not in DRAFTS or circular.processing_status == "FAILED":
         flash("Recipient lists can only be edited on valid drafts.", "warning")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
     student_query, filters = _filtered_students(StudentProfile.query)
-    students = student_query.options(joinedload(StudentProfile.user)).order_by(
+    students = student_query.options(joinedload(StudentProfile.user).load_only(User.email)).order_by(
         StudentProfile.branch, StudentProfile.semester, StudentProfile.full_name).all()
     suggested = {result.student.id: result for result in suggest_recipients(circular.eligibility, students)}
+    stale_ids = {r.student_id for r in circular.recipients if r.matching_status == "selected_stale"}
     if request.method == "POST":
-        chosen = {int(value) for value in request.form.getlist("student_ids") if value.isdigit()}
+        if stale_ids.intersection(suggested) and request.form.get("reconfirm") != "yes":
+            flash("Review and explicitly reconfirm the changed selections in this view.", "warning")
+            return redirect(request.url)
+        values = request.form.getlist("student_ids")
+        if any(not v.isdecimal() or len(v) > 10 or int(v) not in suggested for v in values):
+            abort(400)
+        chosen = {int(v) for v in values}
         existing = {recipient.student_id: recipient for recipient in circular.recipients}
         for student in students:
             record = existing.get(student.id)
@@ -340,11 +389,19 @@ def recipients(circular_id: int):
                 db.session.add(record)
             record.match_reason = result.reason
             record.matching_status = "selected" if student.id in chosen else ("suggested" if result.eligible else "removed")
-        audit(current_user.id, "recipients_reviewed", "circular", circular.id, f"{len(chosen)} selected in filtered view")
+        confirmed = len(stale_ids.intersection(suggested))
+        audit(current_user.id, "recipients_reviewed", "circular", circular.id,
+              f"{len(chosen)} selected in filtered view, {confirmed} stale choices reviewed")
         db.session.commit()
         flash("Recipient choices saved for the students in the current filtered view.", "success")
         return redirect(url_for("admin.recipients", circular_id=circular.id, q=filters["search"], branch=filters["branch"], semester=filters["semester"], section=filters["section"], academic_year=filters["academic_year"], min_cgpa=filters["min_cgpa"], max_cgpa=filters["max_cgpa"]))
-    selected_ids = {item.student_id for item in circular.recipients if item.matching_status == "selected"}
+    selected_ids = {item.student_id for item in circular.recipients if item.matching_status in SELECTED}
+    all_matches = suggested.values()
+    if any(v is not None and v != "" for v in filters.values()):
+        profiles = StudentProfile.query.with_entities(
+            StudentProfile.id, StudentProfile.branch, StudentProfile.semester, StudentProfile.cgpa)
+        all_matches = suggest_recipients(circular.eligibility, profiles)
+    eligible_ids = {result.student.id for result in all_matches if result.eligible}
     # Sort on the server as well as in the browser so selected recipients always
     # appear first, even if JavaScript is unavailable.
     suggested = dict(sorted(
@@ -359,6 +416,8 @@ def recipients(circular_id: int):
     return render_template(
         "admin/recipients.html", circular=circular, suggestions=suggested,
         selected_ids=selected_ids, filters=filters, eligible_count=eligible_count, selected_in_view=selected_in_view,
+        eligible_ids=eligible_ids, stale_ids=stale_ids, stale_visible=bool(stale_ids.intersection(suggested)),
+        rules=rules_for(circular.eligibility),
     )
 
 
@@ -510,14 +569,10 @@ def settings():
 
 
 def _store_candidates(circular: Circular, candidates) -> None:
-    circular.eligibility = CircularEligibility(
-        branches_csv=", ".join(candidates.branches), semesters_csv=", ".join(map(str, candidates.semesters)),
-        minimum_cgpa=candidates.minimum_cgpa, exclusions="\n".join(candidates.exclusions), source_text=candidates.source_text,
-    )
-    # The review sidebar is for actionable dates, not the circular issue date or
-    # unclassified date fragments. Those remain in extracted_text for verification.
+    circular.eligibility = candidate_eligibility(candidates)
+    # Preserve ambiguous/invalid dates for correction or rejection, never bulk verify them.
     for item in candidates.dates:
-        if item.kind not in DATE_TYPES:
+        if item.kind == "issue_date":
             continue
         db.session.add(CircularDeadline(circular=circular, deadline_type=item.kind, deadline_date=item.value, source_text=item.source_text, confidence=item.confidence))
     for name, source in candidates.documents:

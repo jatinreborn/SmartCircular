@@ -51,7 +51,7 @@ const guarded = all('form[data-guard]');
 const originalValues = new Map();
 function snapshot(form) {
   // Recipient rows move when checked. Ignore their order when comparing choices.
-  const fields = [...new FormData(form)];
+  const fields = [...new FormData(form)].filter(([key]) => key !== 'draft_version');
   return JSON.stringify(form.closest('.recipient-panel') || form.querySelector('.recipient-panel') ? fields.sort() : fields);
 }
 function isDirty(form) { return snapshot(form) !== originalValues.get(form); }
@@ -117,7 +117,7 @@ function setupReview() {
       if (enabled.checked && !number.value) number.value = slider.value;
       checkRange();
     };
-    slider.oninput = () => { number.value = Number(slider.value).toFixed(1); checkRange(); };
+    slider.oninput = () => { number.value = Number(slider.value).toFixed(2); checkRange(); };
     number.oninput = () => { if (number.value) slider.value = number.value; checkRange(); };
   }
 
@@ -139,6 +139,12 @@ function setupReview() {
           status.textContent = page.querySelector('.flash')?.textContent.trim() || 'Could not verify the save. Check your session and try again.';
           return;
         }
+        const nextVersion = saved.elements.draft_version.value;
+        if (nextVersion !== new URL(response.url).searchParams.get('saved')) {
+          status.textContent = 'Another edit was saved. Reload the draft before continuing.';
+          return;
+        }
+        for (const input of all('[name=draft_version]')) input.value = nextVersion;
         const candidate = form.closest('.candidate');
         candidate.querySelector('.date-summary').replaceWith(saved.closest('.candidate').querySelector('.date-summary'));
         one('#requirements').textContent = page.querySelector('#requirements').textContent;

@@ -108,6 +108,13 @@
 - See [the progress log](PHASE3C_PROGRESS.md) for actual verification, [the migration guide](migrations/README.md) for rollout and [the faculty demo](README.md#faculty-demonstration-phase-3c) for a disposable session.
 - Remaining deployment checks include a backup rehearsal on the target database, live MySQL and physical device accessibility.
 
+### Phase 3D — Extraction and review reliability (implemented)
+
+- Date context, academic restrictions and strict bounds now feed deterministic review and matching. Draft versions protect edits, and changed eligibility requires selection review.
+- Added offline benchmark fixtures, provider excerpt warnings and end-to-end schedule coverage. Run `python -m scripts.evaluate_extraction` and `python -m scripts.evaluate_extraction --baseline` from the project root.
+- See [evaluation results](EXTRACTION_EVALUATION.md) and [phase checkpoints](PHASE3D_PROGRESS.md). No database migration is required for a Phase 3C installation.
+- Further validation should use independently labelled and authorized de-identified notices, especially OCR tables, compound exclusions and nonstandard event labels. Verify concurrent sessions on the intended MySQL deployment.
+
 ### Optional M9 — Enhancements
 
 Future work could include print layouts, PWA support and separately approved external delivery.

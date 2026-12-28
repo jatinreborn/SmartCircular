@@ -37,7 +37,7 @@
   <div class="task-meta">
     <span class="badge state-{{ item.status }}">{{ item.status|title }}</span>
     {% if item.status != 'completed' %}{{ due_label(item.days_until) }}{% endif %}
-    {% if item.due %}<span>Due {{ item.due.strftime('%d %b %Y') }}</span>{% else %}<span>No deadline</span>{% endif %}
+    {% if item.due %}<span>Due {{ item.due.strftime('%d %b %Y') }}{% if not item.task.due_date %} · Inherited final deadline{% endif %}</span>{% else %}<span>No deadline</span>{% endif %}
   </div>
 </div>
 {% endmacro %}

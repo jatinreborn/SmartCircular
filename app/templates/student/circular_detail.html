@@ -31,7 +31,7 @@
       <h2>{{ icon('cap') }} Eligibility</h2>
       {% set e = circular.eligibility %}
       <dl class="facts">
-      {% if e %}{% for label, value in [('Branches',e.branches_csv), ('Semesters',e.semesters_csv), ('Academic years',e.academic_years_csv), ('Minimum CGPA',e.minimum_cgpa), ('Maximum CGPA',e.maximum_cgpa), ('Restrictions',e.exclusions)] if value is not none and value != '' %}
+      {% if e %}{% for label, value in [('Branches',e.branches_csv), ('Semesters',e.semesters_csv), ('Academic years',e.academic_years_csv), ('CGPA above' if rules.minimum_exclusive else 'Minimum CGPA',e.minimum_cgpa), ('CGPA below' if rules.maximum_exclusive else 'Maximum CGPA',e.maximum_cgpa), ('Excluded branches',rules.excluded_branches|join(', ')), ('Excluded semesters',rules.excluded_semesters|join(', ')), ('Restrictions',rules.get('legacy_text', ''))] if value is not none and value != '' %}
         <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
       {% endfor %}{% endif %}
       </dl>

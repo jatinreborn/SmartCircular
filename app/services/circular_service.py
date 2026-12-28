@@ -14,6 +14,15 @@ def audit(user_id: int | None, action: str, entity_type: str, entity_id: int | N
 
 
 DRAFTS = ("DRAFT", "PENDING_REVIEW")
+SELECTED = {"selected", "selected_stale"}
+
+
+def draft_version(circular_id, *, lock=False):
+    """Every draft write records an audit row in its transaction, even within one second."""
+    query = AuditLog.query.with_entities(AuditLog.id).filter_by(
+        entity_type="circular", entity_id=circular_id).order_by(AuditLog.id.desc())
+    row = (query.with_for_update() if lock else query).first()
+    return f"{circular_id}-{row[0] if row else 0}"
 
 
 def publication_issues(circular: Circular) -> list[str]:
@@ -29,7 +38,9 @@ def publication_issues(circular: Circular) -> list[str]:
     if any(d.verification_status != "rejected" and
            (d.verification_status != "reviewed" or not d.deadline_date) for d in circular.deadlines):
         issues.append("Verify or reject every date.")
-    if not any(r.matching_status == "selected" for r in circular.recipients):
+    if any(r.matching_status == "selected_stale" for r in circular.recipients):
+        issues.append("Eligibility changed. Review and reconfirm outstanding recipient choices.")
+    elif not any(r.matching_status == "selected" for r in circular.recipients):
         issues.append("Select at least one recipient.")
     return issues
 

@@ -59,7 +59,7 @@
         <form method="post" action="{{ url_for('admin.rerun_analysis',circular_id=circular.id) }}"
               data-busy-label="Generating draft…" data-heading="Regenerate draft?" data-action="Regenerate"
               data-confirm="This replaces both saved summaries using the current analysis configuration. Check the new draft before publishing.">
-          {{ csrf() }}<button class="link" name="confirm_regenerate" value="yes" type="submit" disabled>{{ icon('refresh') }} Regenerate draft</button>
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="link" name="confirm_regenerate" value="yes" type="submit" disabled>{{ icon('refresh') }} Regenerate draft</button>
         </form>
         {% endif %}
       </div>
@@ -76,8 +76,11 @@
           {% else %} Awaiting review.{% endif %}
         </span>
       </div>
+      {% if partial_analysis %}
+      <div class="notice warning"><span>Partial analysis · {{ circular.extracted_text|length }} characters. The provider may have seen only excerpts. Check the complete source, including omitted sections. Rule-based extraction used the full text.</span></div>
+      {% endif %}
       <form class="stack" id="draft" method="post" data-guard data-busy-label="Saving…">
-        {{ csrf() }}
+        {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
         <fieldset class="stack" {% if published %}disabled{% endif %}>
           <label>Title<input name="title" maxlength="255" value="{{ circular.title }}" required></label>
           <label>Student-facing summary<textarea name="summary" rows="4" required>{{ circular.generated_summary or '' }}</textarea></label>
@@ -102,6 +105,7 @@
             <span class="badge {{ 'good' if item.verification_status=='reviewed' else 'warning' }}">{{ item.verification_status|replace('_',' ')|title }}</span>
           </div>
           <p>{{ item.description or item.source_text or 'No description recorded.' }}</p>
+          {% if item.deadline_type=='uncertain' %}<p class="notice warning">Check this date against the source. Correct and classify it or reject it before bulk verification.</p>{% endif %}
           <small>Extraction confidence · {{ item.confidence }}</small>
         {% if item.verification_status == 'reviewed' and item.deadline_type == 'submission_deadline' and item.deadline_date %}<small>Counts toward expiration</small>{% endif %}
         </div>
@@ -110,9 +114,10 @@
         <details>
           <summary class="link">{{ icon('edit') }} Edit date</summary>
           <form method="post" class="stack" action="{{ url_for('admin.update_deadline',circular_id=circular.id,deadline_id=item.id) }}" data-guard>
-            {{ csrf() }}
+            {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
             <label>Date<input required type="date" name="deadline_date" value="{{ item.deadline_date.isoformat() if item.deadline_date else '' }}"></label>
-            <label>Date type<select name="deadline_type">
+            <label>Date type<select name="deadline_type" required>
+              {% if item.deadline_type=='uncertain' %}<option value="" selected disabled>Choose a classification</option>{% endif %}
               {% for kind in ['submission_deadline','event_date','exam_date'] %}<option value="{{ kind }}" {% if item.deadline_type==kind %}selected{% endif %}>{{ kind|replace('_',' ')|title }}</option>{% endfor %}
             </select></label>
             <label>Description<input name="description" maxlength="255" value="{{ item.description or item.source_text or '' }}"></label>
@@ -121,7 +126,7 @@
         </details>
         {% if item.verification_status != 'rejected' %}
         <form method="post" action="{{ url_for('admin.manage_dates', circular_id=circular.id) }}">
-          {{ csrf() }}<input type="hidden" name="date_id" value="{{ item.id }}">
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><input type="hidden" name="date_id" value="{{ item.id }}">
           <button class="link" name="operation" value="reject">Reject date</button>
         </form>
         {% endif %}
@@ -132,7 +137,7 @@
       {% set manage = url_for('admin.manage_dates', circular_id=circular.id) %}
       <details><summary class="link">{{ icon('plus') }} Add a verified date</summary>
         <form method="post" class="stack" action="{{ manage }}" data-guard>
-          {{ csrf() }}
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
           <label>Date<input required type="date" name="deadline_date"></label>
           <label>Type<select name="deadline_type"><option value="submission_deadline">Submission deadline</option><option value="event_date">Event date</option><option value="exam_date">Exam date</option></select></label>
           <label>Description<input name="description" maxlength="255"></label>
@@ -141,7 +146,7 @@
       </details>
       {% if pending %}
       <form method="post" action="{{ manage }}" data-heading="Verify all dates?" data-action="Verify dates" data-confirm="Confirm you inspected all non-rejected dates and their classifications against the original.">
-        {{ csrf() }}<button class="button secondary" disabled name="operation" value="verify">Verify all non-rejected dates</button>
+        {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="button secondary" disabled name="operation" value="verify">Verify all non-rejected dates</button>
       </form>
       {% endif %}
       {% endif %}
@@ -155,14 +160,14 @@
       {% elif published %}
         <a class="button secondary" href="{{ url_for('admin.upload_circular',revision_of=circular.id) }}">Create revision</a>
         <form method="post" action="{{ url_for('admin.archive',circular_id=circular.id) }}" data-heading="Archive circular?" data-action="Archive" data-tone="danger" data-confirm="Students will lose access to this circular, its original and all related tasks.">
-          {{ csrf() }}<button class="button danger" disabled>{{ icon('archive') }} Archive circular</button>
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="button danger" disabled>{{ icon('archive') }} Archive circular</button>
         </form>
       {% else %}
         <a class="button secondary" href="{{ url_for('admin.recipients',circular_id=circular.id) }}">Review recipients</a>
         <form method="post" action="{{ url_for('admin.publish',circular_id=circular.id) }}" data-busy-label="Publishing…"
               data-heading="Publish circular?" data-action="Approve &amp; publish"
               data-confirm="{% if circular.revision %}This withdraws the previous notice. {% endif %}Publish ‘{{ circular.title }}’ to {{ selected_count }} selected students? Confirm you have checked the source, summary, eligibility and dates.{% if pending %} {{ pending }} {{ 'date still needs' if pending == 1 else 'dates still need' }} verification.{% endif %}">
-          {{ csrf() }}<button class="button primary" name="approve" value="yes" disabled>Approve &amp; publish {{ icon('send') }}</button>
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="button primary" name="approve" value="yes" disabled>Approve &amp; publish {{ icon('send') }}</button>
         </form>
       {% endif %}
       </div>

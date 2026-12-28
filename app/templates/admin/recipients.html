@@ -6,9 +6,18 @@
   <div><h1>Review recipients</h1><p>{{ circular.title }}</p></div>
   <a class="button secondary" href="{{ url_for('admin.review_circular',circular_id=circular.id) }}">{{ icon('left') }} Back to review</a>
 </div>
+<section class="panel pad stack">
+  <h2>Saved choices across all profiles</h2>
+  <p>{{ selected_ids|length }} selected · {{ eligible_ids|length }} suggested · {{ (selected_ids - eligible_ids)|length }} selected outside suggestions · {{ (eligible_ids - selected_ids)|length }} eligible and unselected</p>
+  {% if stale_ids %}<p class="notice warning">Eligibility changed. {{ stale_ids|length }} selections need review. Saving confirms only the current view. Clear filters to review all.</p>{% endif %}
+  {% if rules.state in ['missing','unsupported'] %}<p class="notice warning">Manual selection required. {{ rules.warnings|join(' ') or 'Eligibility is missing.' }}</p>{% endif %}
+</section>
 {% include 'admin/_filters.html' %}
 <form class="panel recipient-panel" method="post" data-guard data-busy-label="Saving…">
-  {{ csrf() }}
+  {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
+  {% if stale_visible %}
+  <label class="inline pad"><input type="checkbox" required name="reconfirm" value="yes">I reviewed these choices, including any manual exceptions in this view.</label>
+  {% endif %}
   {% for key, value in filters.items() if value is not none and value != '' %}
   <input type="hidden" name="{{ 'q' if key == 'search' else key }}" value="{{ value }}">
   {% endfor %}
@@ -27,9 +36,9 @@
       {% set s = result.student %}
       <tr class="{{ 'is-selected' if student_id in selected_ids }}">
         <td><label class="select-row"><input class="recipient-check {{ 'eligible-check' if result.eligible }}" type="checkbox" name="student_ids" value="{{ student_id }}" {% if student_id in selected_ids %}checked{% endif %} aria-label="Select {{ s.full_name }}"></label></td>
-        <td><strong>{{ s.full_name }}</strong><small>{{ s.usn }} · {{ s.user.email }}</small></td>
+        <td><strong>{{ s.full_name }}</strong>{% if student_id in stale_ids %}<span class="badge warning">Reconfirm</span>{% endif %}<small>{{ s.usn }} · {{ s.user.email }}</small></td>
         <td>{{ s.branch }} · Sem {{ s.semester }} · Sec {{ s.section or '—' }}<small>{{ s.academic_year }} · CGPA {{ '%.2f'|format(s.cgpa) if s.cgpa is not none else 'missing' }}</small></td>
-        <td><span class="badge {{ 'good' if result.eligible else 'neutral' }}">{{ 'Eligible suggestion' if result.eligible else 'Not eligible' }}</span><small>{{ result.reason }}</small></td>
+        <td><span class="badge {{ 'good' if result.eligible else 'neutral' }}">{{ 'Eligible suggestion' if result.eligible else 'Manual review' if rules.state in ['missing','unsupported'] else 'Not eligible' }}</span><small>{{ result.reason }}</small></td>
       </tr>
     {% else %}<tr><td colspan="4">{{ empty('users','No matching students','Clear or change your filters.') }}</td></tr>{% endfor %}
     </tbody>

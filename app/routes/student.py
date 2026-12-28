@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..models import Circular, Engagement, NotificationRead, StudentTask, utc_timestamp
 from ..services import student_progress
+from ..services.matching import rules_for
 from ..services.schedule import calendar_file, notifications, schedule
 from ..services.student_progress import IST, group_tasks, student_notices, visible_circulars
 
@@ -46,6 +47,9 @@ def circulars():
         view = "active"
     filters = browse_args(request.args)
     notices = student_notices(current_user.student_profile.id, search=search, include_documents=True)
+    if not search:
+        # Cache before filtering. Bell counts always cover all visible assignments.
+        request.environ["sc.notices"] = notices
     try:
         for prefix in ("published", "due"):
             start = date.fromisoformat(filters[prefix+"_from"]) if filters.get(prefix+"_from") else None
@@ -104,7 +108,7 @@ def circular_detail(circular_id: int):
     back = url_for("student.circulars", view=request.args.get("view", "archive" if notice.expired else "active"),
                    **browse_args(request.args))
     return render_template("student/circular_detail.html", notice=notice, circular=notice.circular, back=back, query=browse_args(request.args),
-                           recipient=notice.recipient)
+                           rules=rules_for(notice.circular.eligibility), recipient=notice.recipient)
 
 
 @student_bp.get("/circulars/<int:circular_id>/original")
@@ -117,7 +121,7 @@ def download_original(circular_id: int):
 @student_bp.get("/tasks")
 @student_required
 def tasks():
-    groups = group_tasks(student_notices(current_user.student_profile.id))
+    groups = group_tasks(all_notices())
     status = request.args.get("status", "")
     if status not in groups:
         status = ""
@@ -190,7 +194,9 @@ def all_notices():
 
 
 def alerts():
-    return notifications(all_notices(), student_progress.india_today())
+    if "sc.alerts" not in request.environ:
+        request.environ["sc.alerts"] = notifications(all_notices(), student_progress.india_today())
+    return request.environ["sc.alerts"]
 
 
 @student_bp.context_processor

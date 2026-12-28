@@ -4,9 +4,9 @@ import io
 from collections import defaultdict
 from datetime import date, timezone
 
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload, load_only, selectinload
 
-from ..models import Circular, CircularRecipient, StudentTask
+from ..models import Circular, CircularAction, CircularDeadline, CircularRecipient, StudentTask
 from . import student_progress
 from .student_progress import IST, classify
 
@@ -24,9 +24,16 @@ def aggregate(filters):
         query = query.filter_by(id=key)
     else:
         query = query.filter_by(publication_status="PUBLISHED")
-    records = query.options(selectinload(Circular.actions), selectinload(Circular.deadlines)).all()
+    records = query.options(
+        load_only(Circular.id, Circular.title, Circular.published_at),
+        selectinload(Circular.actions).load_only(CircularAction.due_date),
+        selectinload(Circular.deadlines).load_only(CircularDeadline.deadline_date,
+            CircularDeadline.deadline_type, CircularDeadline.verification_status),
+    ).all()
     tasks = defaultdict(list)
-    for task in StudentTask.query.filter(StudentTask.circular_id.in_(query.with_entities(Circular.id).statement)):
+    for task in StudentTask.query.options(load_only(
+            StudentTask.circular_id, StudentTask.student_id, StudentTask.due_date,
+            StudentTask.status)).filter(StudentTask.circular_id.in_(query.with_entities(Circular.id).statement)):
         tasks[task.circular_id, task.student_id].append(task)
     recipients = defaultdict(list)
     for r in CircularRecipient.query.filter(CircularRecipient.matching_status=="selected",

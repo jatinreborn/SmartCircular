@@ -37,11 +37,23 @@ def draft(app, client, monkeypatch):
         c.recipients.append(CircularRecipient(student=s, matching_status="selected"))
     db.session.commit()
     login(client, admin.id)
+    # Simulate a freshly opened form for pre-versioning workflow tests.
+    from app.services.circular_service import draft_version
+    post = client.post
+
+    def post_current(path, **kwargs):
+        if path.startswith("/admin/circulars/") and path.split("/")[3].isdigit() and path.split("/")[-1] not in ("delete", "archive"):
+            kwargs["data"] = {"draft_version": draft_version(int(path.split("/")[3])), **kwargs.get("data", {})}
+        return post(path, **kwargs)
+
+    monkeypatch.setattr(client, "post", post_current)
     return c
 
 
 def publish(client, c, **fields):
     client.post(BASE+"/review", data={**REVIEW, **fields})
+    if "branches" in fields:
+        client.post(BASE+"/recipients", data={"student_ids": ["1","2"], "reconfirm": "yes"})
     client.post(BASE+"/publish", data=APPROVE)
     assert c.publication_status == "PUBLISHED"
 

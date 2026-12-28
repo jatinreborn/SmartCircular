@@ -217,6 +217,18 @@ The service batches related dates, actions, personal tasks and requested documen
 
 See the [additive database upgrade](migrations/README.md) for the separate Alembic lineage and recovery procedure.
 
+### Extraction and draft consistency (Phase 3D)
+
+**Source and dates.** Text extraction remains local. The rule engine operates on the complete available text. It associates a date with a bounded preceding context after the previous date, preserving a source excerpt. Registration, application and submission cutoffs share `submission_deadline`. Examinations use `exam_date`. Interviews, presentations and verification sessions use `event_date`. Issue dates stay in the source. Uncertain or invalid candidates persist for individual correction or rejection and block bulk verification. Reviewed effective dates flow through the existing student schedule. Clearing a task date restores the final deadline fallback.
+
+**Eligibility.** `academic.py` parses explicit academic comparisons, lists, ranges and exclusions. Branch, semester and CGPA columns remain the primary inclusion fields. `matching.py` stores comparison strictness, branch and semester exclusions, extraction state and warnings in the existing exclusions Text column with a `rules-v1:` JSON prefix. Access it through `rules_for`. Legacy restriction text remains readable and requires human judgment. The review page distinguishes restricted, explicitly unrestricted, missing and unsupported eligibility. Missing and unsupported criteria suppress automatic suggestions. Administrators can select manually or deliberately replace restrictions with their reviewed fields. Blank replacement fields allow all students. Only the recipient's saved explanation is shown. New logic does not reprocess or change old publications.
+
+**Write protocol.** A draft form carries the circular ID and latest circular audit ID. The backend serializes writes on the draft row and checks the version before processing review, date, regeneration, selection and approval requests. Each successful mutation must append its circular audit entry in the same transaction. Direct edits outside the application do not participate. CSRF and role checks remain independent. The inline date editor refreshes tokens only when the returned page matches its saved revision. Material criteria changes move selected draft rows to `selected_stale`. Publication stays blocked until all such rows are explicitly reviewed or deselected. A filtered save can clear only visible stale rows. The picker shows global saved counts alongside filtered controls.
+
+**Long input.** A provider call includes at most 30,000 source characters including omission markers. Longer sources are sampled in order from the beginning, middle and end in one prompt. Existing provider retries still apply. The review notice warns of partial coverage, including for older long provider analyses. Mock and local excerpt modes remain labelled separately. Failed regeneration leaves previous wording and review intact.
+
+**Read paths.** The bell reuses the full authorized assignment list and derived alerts within one request. Search results cannot narrow its scope. Administrative counters group by publication status, and list and report queries avoid fetching circular source bodies. The evaluation command and measured limits are in [EXTRACTION_EVALUATION.md](EXTRACTION_EVALUATION.md).
+
 ## 6. Security and privacy
 - Hash passwords using a recognized secure method.
 - Configure secure Flask sessions and CSRF protection for state-changing forms.
