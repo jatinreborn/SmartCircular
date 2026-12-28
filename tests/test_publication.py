@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from app.extensions import db
 from app.models import Circular, CircularAction, CircularRecipient, StudentProfile, StudentTask, User
 from app.services.circular_service import publish_circular
@@ -14,5 +16,7 @@ def test_publication_creates_tasks_once(app):
         db.session.add(circular); db.session.flush()
         action = CircularAction(circular_id=circular.id, action_description="Apply")
         db.session.add_all([action, CircularRecipient(circular_id=circular.id, student_id=student.id, matching_status="selected")]); db.session.commit()
+        circular.reviewed_at = datetime(2026, 1, 1)
+        circular.processing_status = "PENDING_REVIEW"
         publish_circular(circular, admin.id); db.session.commit()
         assert circular.publication_status == "PUBLISHED" and StudentTask.query.count() == 1

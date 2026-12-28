@@ -1,0 +1,22 @@
+{% macro action_row(a=none) %}
+<div class="action-edit">
+  <input type="hidden" name="action_id" value="{{ a.id if a else '' }}">
+  <label>Action<input required name="action_text" value="{{ a.action_description if a else '' }}"></label>
+  <label>Due date<input type="date" name="action_due" value="{{ a.due_date if a and a.due_date else '' }}"></label>
+  {% if not published %}
+  <div class="actions">
+    {% for command, label in [('up','Move up'),('down','Move down'),('remove','Remove')] %}
+    <button type="button" data-order="{{ command }}" class="link">{{ label }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if a and a.source_text %}<small>Source · {{ a.source_text }}</small>{% endif %}
+</div>
+{% endmacro %}
+<p>Action dates count toward expiration. Leave blank to use the final deadline.</p>
+<input type="hidden" name="checklist" value="1">
+<div id="action-rows">{% for a in circular.actions %}{{ action_row(a) }}{% endfor %}</div>
+{% if not published %}
+<template id="action-template">{{ action_row() }}</template>
+<button type="button" class="button secondary" id="add-action">{{ icon('plus') }} Add action</button>
+{% endif %}

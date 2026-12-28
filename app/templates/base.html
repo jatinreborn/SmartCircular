@@ -1,43 +1,92 @@
+{% from '_ui.html' import icon, brand, csrf, appearance %}
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% block title %}SmartCircular{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
+  <script src="{{ url_for('static', filename='js/preferences.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  {% if current_user.is_authenticated %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ ('admin' if current_user.is_admin else 'student') ~ '.css') }}">
+  {% endif %}
+  <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% if current_user.is_authenticated and current_user.is_admin %}
+  <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+  {% endif %}
 </head>
-<body class="{% if current_user.is_authenticated and current_user.is_admin %}admin-theme{% elif current_user.is_authenticated %}student-theme{% endif %}">
-{% if current_user.is_authenticated %}
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="{{ url_for('admin.dashboard') if current_user.is_admin else url_for('student.dashboard') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" focusable="false"><path d="M25.7 10.3a12.4 12.4 0 1 0 0 15.4" /><path d="M10.5 14.2h10.8M10.5 20h8.1" /><circle cx="26.2" cy="9.5" r="2.1" /></svg></span><span>Smart<span>Circular</span></span></a>
-      <p class="sidebar-label">{{ 'Administration' if current_user.is_admin else 'Student space' }}</p>
-      <nav>
-      {% if current_user.is_admin %}
-        <a href="{{ url_for('admin.dashboard') }}"><i data-lucide="layout-dashboard"></i>Dashboard</a>
-        <a href="{{ url_for('admin.upload_circular') }}"><i data-lucide="upload"></i>Upload circular</a>
-        <a href="{{ url_for('admin.circulars') }}"><i data-lucide="files"></i>Circular management</a>
-        <a href="{{ url_for('admin.students') }}"><i data-lucide="users"></i>Students</a>
-        <a href="{{ url_for('admin.activity') }}"><i data-lucide="history"></i>Activity log</a>
-        <a href="{{ url_for('admin.settings') }}"><i data-lucide="settings-2"></i>Settings</a>
-      {% else %}
-        <a href="{{ url_for('student.dashboard') }}"><i data-lucide="home"></i>Overview</a>
-        <a href="{{ url_for('student.circulars') }}"><i data-lucide="bell"></i>My circulars</a>
-        <a href="{{ url_for('student.tasks') }}"><i data-lucide="check-square"></i>Action items</a>
-        <a href="{{ url_for('student.profile') }}"><i data-lucide="user-round"></i>My profile</a>
+{% set signed = current_user.is_authenticated %}
+{% set admin = signed and current_user.is_admin %}
+{% set role = 'Administrator' if admin else 'Student' %}
+{% set home = url_for('admin.dashboard' if admin else 'student.dashboard') if signed else url_for('index') %}
+<body class="{{ 'workspace' if signed else 'public' }}">
+<a class="skip" href="#content">Skip to content</a>
+{% if signed %}
+  {% set identity = role if admin or not current_user.student_profile else current_user.student_profile.full_name %}
+  {% set nav_groups = [
+    ('Workspace', [('admin.dashboard','grid','Dashboard'),('admin.circulars','files','Circulars'),('admin.upload_circular','upload','Upload circular'),('admin.students','users','Students')]),
+    ('Administration', [('admin.analytics','list','Analytics'),('admin.activity','history','Activity log'),('admin.settings','settings','Settings')])
+  ] if admin else [
+    ('Workspace', [('student.dashboard','grid','Overview'),('student.circulars','files','My circulars'),('student.tasks','tasks','Action items'),('student.calendar_view','calendar','Calendar'),('student.inbox','bell','Notifications')]),
+    ('Account', [('student.profile','person','My profile')])
+  ] %}
+  {% set children = {'student.circular_detail':('student.circulars','Circular details'), 'admin.review_circular':('admin.circulars','Review'), 'admin.recipients':('admin.circulars','Recipients'), 'admin.import_students':('admin.students','Import')} %}
+  {% set parent, child = children.get(request.endpoint, (request.endpoint, '')) %}
+  {% set context = namespace(label='Workspace') %}
+  <div class="backdrop" hidden></div>
+  <aside id="sidebar" class="sidebar" aria-label="Main menu">
+    <div class="sidebar-top">{{ brand(home) }}<button class="icon-button mobile" data-close aria-label="Close menu">{{ icon('x') }}</button></div>
+    <div class="role">{{ icon('cap' if not admin else 'settings') }}<span>{{ role }} workspace</span></div>
+    <nav aria-label="Main navigation">
+      {% for heading, links in nav_groups %}
+      <h2>{{ heading }}</h2>
+      {% for endpoint, glyph, label in links %}
+        {% if parent == endpoint %}{% set context.label = label %}{% endif %}
+        <a href="{{ url_for(endpoint) }}" title="{{ label }}" aria-label="{{ label }}" {% if parent == endpoint %}aria-current="{{ 'location' if child else 'page' }}"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+      {% endfor %}
+      {% endfor %}
+    </nav>
+    <form class="logout" method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}
+      <button title="Sign out" aria-label="Sign out">{{ icon('exit') }}<span>Sign out</span></button>
+    </form>
+  </aside>
+  <div class="shell">
+    <header class="topbar">
+      <button class="icon-button desktop" data-collapse aria-controls="sidebar" aria-label="Toggle sidebar">{{ icon('panel') }}</button>
+      <button class="icon-button mobile" data-open aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">{{ icon('menu') }}</button>
+      <div class="crumb">{% if child %}<a href="{{ url_for(parent) }}">{{ context.label }}</a>{{ icon('chevron') }}{% endif %}<strong>{{ child or context.label }}</strong></div>
+      {% if not admin %}
+      <a class="icon-button bell" href="{{ url_for('student.inbox') }}" aria-label="Notifications, {{ alert_count|default(0) }} unread">{{ icon('bell') }}{% if alert_count %}<span>{{ alert_count if alert_count < 100 else '99+' }}</span>{% endif %}</a>
       {% endif %}
-      </nav>
-      <form action="{{ url_for('auth.logout') }}" method="post" class="logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button><i data-lucide="log-out"></i>Sign out</button></form>
-    </aside>
-    <main class="main"><header class="topbar"><button class="mobile-menu" aria-label="Toggle menu"><i data-lucide="menu"></i></button><div></div><div class="user-chip"><span class="avatar">{{ current_user.email[0]|upper }}</span><span><strong>{{ current_user.student_profile.full_name if current_user.role == 'student' else 'Administrator' }}</strong><small>{{ current_user.email }}</small></span></div></header>
+      {{ appearance() }}
+      <a class="user" href="{{ url_for('admin.settings' if admin else 'student.profile') }}" title="{{ identity }} · {{ current_user.email }}">
+        <span class="avatar">{{ current_user.email[0]|upper if admin else identity[0]|upper }}</span>
+        <span><strong>{{ identity }}</strong><small>{{ current_user.email }}</small></span>
+      </a>
+    </header>
 {% else %}
-    <main class="public-main">
+  <header class="public-head">{{ brand(home) }}{{ appearance() }}
+    {% if request.endpoint == 'index' %}<a href="{{ url_for('auth.login') }}" class="button secondary">Sign in {{ icon('right') }}</a>{% endif %}
+  </header>
 {% endif %}
-      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}"><span>{{ message }}</span><button type="button" aria-label="Close">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
-      {% block content %}{% endblock %}
-    </main>
-{% if current_user.is_authenticated %}</div>{% endif %}
-<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-</body></html>
+  <main id="content" tabindex="-1">
+    {% if config.SYNTHETIC_DEMO %}<small class="muted">Faculty demo · Synthetic records · Temporary session</small>{% endif %}
+    {% if admin %}<noscript><p class="notice warning">Enable JavaScript to use confirmation dialogs, publishing and recipient suggestions.</p></noscript>{% endif %}
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="flash {{ category }}" role="{{ 'alert' if category == 'danger' else 'status' }}">
+      {{ icon('done' if category == 'success' else 'info') }}<span>{{ message }}</span>
+      <button type="button" class="icon-button" aria-label="Dismiss message">{{ icon('x') }}</button>
+    </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+{% if signed %}</div>{% else %}
+  <footer><span>SmartCircular</span><span>College circular management</span></footer>
+{% endif %}
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <h2 id="confirm-title"></h2><p id="confirm-message"></p>
+  <form method="dialog" class="actions"><button class="button secondary" value="cancel" autofocus>Cancel</button><button class="button primary" value="yes">Confirm</button></form>
+</dialog>
+</body>
+</html>

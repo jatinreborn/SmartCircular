@@ -1,0 +1,43 @@
+{% from '_ui.html' import icon, csrf %}
+
+{% macro due_label(days) %}
+{% if days is not none %}
+  {% if days < 0 %}<span class="badge bad">{{ -days }} day{{ 's' if days != -1 }} overdue</span>
+  {% elif days == 0 %}<span class="badge warning">Due today</span>
+  {% elif days == 1 %}<span class="badge blue">Due tomorrow</span>
+  {% else %}<span class="muted">Due in {{ days }} days</span>{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro progress(notice) %}
+<div class="progress">
+  {% if notice.expired %}<span class="badge state-{{ notice.badge|lower|replace(' ', '-') }}">{{ notice.badge }}</span>{% endif %}
+  {% if notice.tasks %}
+    <span>{{ notice.completed }} of {{ notice.tasks|length }} action{{ 's' if notice.tasks|length != 1 }} completed</span>
+    <progress aria-label="Checklist completion" value="{{ notice.completed }}" max="{{ notice.tasks|length }}"></progress>
+  {% elif not notice.expired %}<span>No checklist assigned</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro task_row(item, show_parent=false) %}
+<div class="task-row" id="task-{{ item.task.id }}">
+  {% if not item.overdue_days %}
+  <form method="post" action="{{ url_for('student.toggle_task', task_id=item.task.id) }}">
+    {{ csrf() }}
+    <button class="task-check {{ item.status }}" aria-label="Mark {{ item.task.task_description }} {{ 'pending' if item.status == 'completed' else 'complete' }}" aria-pressed="{{ 'true' if item.status == 'completed' else 'false' }}">
+      <span>{{ icon('check') }}</span>
+    </button>
+  </form>
+  {% else %}<span class="locked" title="Read-only">{{ icon('lock') }}</span>{% endif %}
+  <div class="task-copy">
+    <h3>{{ item.task.task_description }}</h3>
+    {% if show_parent %}<a href="{{ url_for('student.circular_detail', circular_id=item.task.circular_id) }}">{{ item.title }}</a>{% endif %}
+    {% if item.status == 'completed' and item.task.completed_at %}<small>Marked complete {{ (item.task.completed_at|india_time).strftime('%d %b %Y, %H:%M') }} IST</small>{% endif %}
+  </div>
+  <div class="task-meta">
+    <span class="badge state-{{ item.status }}">{{ item.status|title }}</span>
+    {% if item.status != 'completed' %}{{ due_label(item.days_until) }}{% endif %}
+    {% if item.due %}<span>Due {{ item.due.strftime('%d %b %Y') }}</span>{% else %}<span>No deadline</span>{% endif %}
+  </div>
+</div>
+{% endmacro %}

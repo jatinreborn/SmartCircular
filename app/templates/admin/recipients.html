@@ -1,35 +1,38 @@
 {% extends 'base.html' %}
-{% block title %}Recipient selection · SmartCircular{% endblock %}
+{% from '_ui.html' import empty %}
+{% block title %}Recipients · SmartCircular{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><p class="eyebrow">RECIPIENT REVIEW</p><h1>Select the right students.</h1><p>{{ circular.title }} · Matching is deterministic and based on the reviewed eligibility criteria.</p></div>
-  <a class="button secondary" href="{{ url_for('admin.review_circular', circular_id=circular.id) }}">Back to review</a>
+  <div><h1>Review recipients</h1><p>{{ circular.title }}</p></div>
+  <a class="button secondary" href="{{ url_for('admin.review_circular',circular_id=circular.id) }}">{{ icon('left') }} Back to review</a>
 </div>
-<section class="recipient-overview">
-  <article><span>Profiles in this view</span><strong>{{ suggestions|length }}</strong></article>
-  <article><span>Eligible suggestions</span><strong>{{ eligible_count }}</strong></article>
-  <article><span>Already selected</span><strong>{{ selected_in_view }}</strong></article>
-</section>
-<form class="filter-panel recipient-filters" method="get">
-  <div class="filter-grid">
-    <label class="filter-search"><span>Find students</span><input name="q" value="{{ filters.search }}" placeholder="Name, USN or email"></label>
-    <label><span>Branch</span><select name="branch"><option value="">All branches</option>{% for item in ['CSE','AIDS','AIML','ECE','MECH'] %}<option value="{{ item }}" {% if filters.branch == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
-    <label><span>Semester</span><select name="semester"><option value="">All semesters</option>{% for number in range(1,9) %}<option value="{{ number }}" {% if filters.semester == number %}selected{% endif %}>Semester {{ number }}</option>{% endfor %}</select></label>
-    <label><span>Section</span><select name="section"><option value="">All sections</option>{% for item in ['A','B','C','D'] %}<option value="{{ item }}" {% if filters.section == item %}selected{% endif %}>Section {{ item }}</option>{% endfor %}</select></label>
-    <label><span>Academic year</span><select name="academic_year"><option value="">All years</option>{% for item in ['2025-26','2026-27'] %}<option value="{{ item }}" {% if filters.academic_year == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
-    <label><span>Minimum CGPA</span><input type="number" name="min_cgpa" min="0" max="10" step="0.1" value="{{ filters.min_cgpa if filters.min_cgpa is not none else '' }}" placeholder="0.0"></label>
-    <label><span>Maximum CGPA</span><input type="number" name="max_cgpa" min="0" max="10" step="0.1" value="{{ filters.max_cgpa if filters.max_cgpa is not none else '' }}" placeholder="10.0"></label>
+{% include 'admin/_filters.html' %}
+<form class="panel recipient-panel" method="post" data-guard data-busy-label="Saving…">
+  {{ csrf() }}
+  {% for key, value in filters.items() if value is not none and value != '' %}
+  <input type="hidden" name="{{ 'q' if key == 'search' else key }}" value="{{ value }}">
+  {% endfor %}
+  <div class="panel-head">
+    <div><h2>{{ suggestions|length }} profiles in view</h2><p>{{ eligible_count }} eligible suggestions · Selections outside this view are preserved.</p></div>
+    <button class="button secondary" type="button" data-select-suggested>{{ icon('tasks') }} Select suggested</button>
   </div>
-  <div class="filter-actions"><button class="button primary"><i data-lucide="filter"></i> Filter students</button><a class="button secondary" href="{{ url_for('admin.recipients', circular_id=circular.id) }}">Clear</a></div>
-</form>
-<form class="panel recipient-panel" method="post">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% for key, value in filters.items() %}{% if value is not none and value != '' %}<input type="hidden" name="{{ 'q' if key == 'search' else key }}" value="{{ value }}">{% endif %}{% endfor %}
-  <div class="panel-head recipient-panel-head"><div><h2>Student selection</h2><p>Selections outside the current filtered view are preserved when you save.</p></div><button class="button secondary" type="button" data-select-suggested>Select suggested</button></div>
-  <div class="table-wrap"><table><thead><tr><th>Send</th><th>Student</th><th>Profile</th><th>Match result</th></tr></thead><tbody>
-  {% for student_id, result in suggestions.items() %}<tr><td><input class="recipient-check {{ 'eligible-check' if result.eligible else '' }}" type="checkbox" name="student_ids" value="{{ student_id }}" {% if student_id in selected_ids %}checked{% endif %} aria-label="Select {{ result.student.full_name }}"></td><td><strong>{{ result.student.full_name }}</strong><small>{{ result.student.usn }} · {{ result.student.user.email }}</small></td><td>{{ result.student.branch }} · Sem {{ result.student.semester }} · Sec {{ result.student.section or '—' }}<small>{{ result.student.academic_year }} · CGPA {{ '%.2f'|format(result.student.cgpa) if result.student.cgpa is not none else 'missing' }}</small></td><td><span class="badge {{ 'published' if result.eligible else 'archived' }}">{{ 'Eligible suggestion' if result.eligible else 'Not eligible' }}</span><small>{{ result.reason }}</small></td></tr>
-  {% else %}<tr><td colspan="4"><div class="empty compact"><h3>No students match these filters</h3><p>Clear or change the filters to see more profiles.</p></div></td></tr>{% endfor %}
-  </tbody></table></div>
-  <div class="form-actions recipient-save"><span>{{ suggestions|length }} profiles shown</span><button class="button primary">Save recipient choices <i data-lucide="save"></i></button></div>
+  <div class="recipient-save toolbar" data-outside="{{ selected_ids|length - selected_in_view }}">
+    <div aria-live="polite"><strong><span id="visible-count">{{ selected_in_view }}</span> selected in view</strong> · <span id="total-count">{{ selected_ids|length }}</span> total <span class="badge warning" hidden>Unsaved</span></div>
+    <button class="button primary" type="submit">{{ icon('save') }} Save recipient choices</button>
+  </div>
+  <table class="recipients">
+    <thead><tr><th>Send</th><th>Student</th><th>Profile</th><th>Match result</th></tr></thead>
+    <tbody>
+    {% for student_id, result in suggestions.items() %}
+      {% set s = result.student %}
+      <tr class="{{ 'is-selected' if student_id in selected_ids }}">
+        <td><label class="select-row"><input class="recipient-check {{ 'eligible-check' if result.eligible }}" type="checkbox" name="student_ids" value="{{ student_id }}" {% if student_id in selected_ids %}checked{% endif %} aria-label="Select {{ s.full_name }}"></label></td>
+        <td><strong>{{ s.full_name }}</strong><small>{{ s.usn }} · {{ s.user.email }}</small></td>
+        <td>{{ s.branch }} · Sem {{ s.semester }} · Sec {{ s.section or '—' }}<small>{{ s.academic_year }} · CGPA {{ '%.2f'|format(s.cgpa) if s.cgpa is not none else 'missing' }}</small></td>
+        <td><span class="badge {{ 'good' if result.eligible else 'neutral' }}">{{ 'Eligible suggestion' if result.eligible else 'Not eligible' }}</span><small>{{ result.reason }}</small></td>
+      </tr>
+    {% else %}<tr><td colspan="4">{{ empty('users','No matching students','Clear or change your filters.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
 </form>
 {% endblock %}

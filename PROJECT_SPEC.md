@@ -39,7 +39,7 @@ College circulars are distributed through multiple channels, making it difficult
 - Sign in securely.
 - View only published circulars assigned to them (or explicitly configured for all students).
 - View summaries, original circulars, deadlines and required documents.
-- View actionable checklist items and mark progress complete where implemented.
+- View personal checklist history and toggle completion until the effective deadline passes.
 
 ### Permission invariants
 - Students cannot access administrator functions.
@@ -123,14 +123,31 @@ Allow edits before saving or publishing.
 ### FR-08 Student dashboard
 - Show only published circulars assigned to the logged-in student.
 - Display title, publication date, summary, checklist, deadlines and original document.
-- Store checklist progress per student where implemented.
+- Count active published assignments and personal pending, completed and missed actions. Link to the archive and task filters. Show recent active notices and upcoming pending deadlines after filtering.
+- Separate searchable active and archive views. Keep notices active through their final deadline in Asia/Kolkata, indefinitely when undated. Use the latest reviewed submission deadline, published action date or personal task due date. Exclude unverified, rejected, invalid and informational dates.
+- Retain naturally expired assignments and original documents for selected recipients. Show the final deadline and personal progress as Completed (all), Partially Completed (some), Missed (none) or Informational (no tasks). Administrator withdrawal removes all student access.
+- Use each task's own due date first, then the final deadline. Incomplete actions without a passed deadline are pending. Show overdue incomplete actions most recent first with days overdue. Lock expired actions and preserve completed records and timestamps. Progress is self-reported.
 - Responsive on desktop and mobile browsers.
 
 ### FR-09 Notifications
-Dashboard visibility of tasks/deadlines is core. In-app alerts/reminders may be added. Email, SMS, WhatsApp and push notifications are not mandatory for the first prototype unless approved.
+Provide a recipient-scoped bell, unread total, assignment and revision links, upcoming seven-day reminders, due-today and missed actions. Stable event identifiers allow marking one or all current notifications read. Recalculate from authorized data using IST without external delivery.
 
 ### FR-10 Auditability
-Track creator/editor/publisher and timestamps where feasible. Published edits should require confirmation/review; define re-approval behavior before implementing.
+Audit review, dates, recipient changes, regeneration, publication, withdrawal, revisions and synthetic imports. Only editable, reviewed drafts with a title, summary, verified or rejected dates and selected recipients can receive explicit administrator approval. Reject duplicate publication. Regenerated wording needs fresh review. Offer a separate revision for a published source. Withdraw its predecessor in the successful publication transaction and preserve both records.
+
+### Phase 3C functional requirements
+
+- Preserve source evidence on edited actions and copy ordered checklist items with optional due dates to recipients. Administrators can correct classifications, reject dates or confirm inspected candidates together. Events and exams are informational.
+- Store first observed opening, personal unread preference and bookmarks per assignment. Retain the decision explanation at publication, including manual exceptions. Apply recipient access to saved items, calendar, ICS and notifications. Support combined filters and return to the filtered list.
+- Provide a monthly calendar and upcoming agenda with dated tasks, effective deadlines, exams and events. Distinguish missed and completed actions. Use local calendar dates and avoid duplicating a submission represented by tasks.
+- Limit analytics and aggregate export to administrators. Define tracking coverage, opening counts, checklist denominators, current branch and semester groups and publication trends. Exclude informational assignments from checklist outcomes.
+- Validate only synthetic CSV profiles, preview row errors and duplicates, require confirmation and import atomically without overwriting existing accounts.
+
+### FR-11 Workspace presentation
+- Offer light, dark and system appearance with local display preferences, keyboard navigation, reduced motion and responsive controls. Serve interface assets locally.
+- Provide personal card/list browsing, deadline labels, checklist progress and readable locked history. Show successful task changes only after server confirmation.
+- Give administrators a review queue, source comparison, explicit date verification, selection totals across filters and confirmation for regeneration, publication, archiving and deletion.
+- Keep form names, CSRF, original file permissions and publication rules consistent across layouts.
 
 ## 7. Non-functional requirements
 - Usable, responsive interfaces for admins and students.
@@ -193,12 +210,11 @@ Do not add React, Node, Docker, Redis, Celery, Kubernetes or other infrastructur
 - Admin account creation method and number of admins.
 - Student login identifier.
 - Checklist completion behavior.
-- Whether in-app notifications are in first release.
 - Hosting/deployment target.
 - Published-circular editing and re-approval rules.
 
 ### Implemented prototype decisions
-- Gemini is the initial configurable API provider. Missing credentials activate visibly labelled mock mode; an API failure never silently switches modes.
+- Gemini and Groq are configurable. Disabling AI activates labelled mock mode. With AI enabled, missing credentials and provider failures are surfaced to the administrator.
 - Email is the login identifier for the prototype. Seeded administrator and student accounts are development-only.
 - PDF, PNG, JPG/JPEG and TXT are supported, with a configurable 10 MB default upload limit.
 - Checklist progress is stored per student. In-app dashboards/tasks are the initial notification surface.

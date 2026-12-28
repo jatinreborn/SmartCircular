@@ -1,3 +1,13 @@
-{% extends 'base.html' %}{% block title %}My profile · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">MY PROFILE</p><h1>Your matching profile</h1><p>These details help administrators apply explicit eligibility criteria. This demo profile is fictional.</p></div></div><section class="panel profile-card"><span class="profile-avatar">{{ profile.full_name[0] }}</span><div><h2>{{ profile.full_name }}</h2><p>{{ profile.usn }} · {{ current_user.email }}</p></div><dl><div><dt>Branch</dt><dd>{{ profile.branch }}</dd></div><div><dt>Semester</dt><dd>{{ profile.semester }}</dd></div><div><dt>Academic year</dt><dd>{{ profile.academic_year }}</dd></div><div><dt>CGPA</dt><dd>{{ profile.cgpa if profile.cgpa is not none else 'Not recorded' }}</dd></div></dl></section>
+{% extends 'base.html' %}
+{% block title %}My profile · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My profile</h1><p>Administrators use these academic details to match circulars to students.</p></div></div>
+<section class="panel profile">
+  <div class="pad identity"><span class="avatar">{{ profile.full_name[0] }}</span><div><h2>{{ profile.full_name }}</h2><p>{{ current_user.email }}</p></div></div>
+  <dl class="pad facts">
+    {% for label, value in [('USN',profile.usn),('Branch',profile.branch),('Semester',profile.semester),('Section',profile.section),('Academic year',profile.academic_year),('CGPA',profile.cgpa)] %}
+    <div><dt>{{ label }}</dt><dd>{{ value if value is not none else 'Not recorded' }}</dd></div>
+    {% endfor %}
+  </dl>
+</section>
 {% endblock %}

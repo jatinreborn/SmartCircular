@@ -89,8 +89,28 @@
 - Update documentation.
 **Exit:** Repeatable end-to-end demonstration from a clean setup.
 
+### Phase 3A — Student expiration and history (implemented)
+- Added automatic student expiration, searchable archive, personal progress badges and locked checklist history.
+- Added missed actions, linked dashboard totals and visibility checks covering withdrawn notices and direct task changes.
+- Run `python -m pytest -q` for regressions and `python -m scripts.demo_phase3a` for the isolated demo. See README for the expected counts and walkthrough.
+- Follow-up verification on MySQL and a physical phone remains useful before the next demonstration.
+
+### Phase 3B — Workspace UI and accessibility (implemented)
+- Rebuilt the public, student and administrator templates with shared appearance, responsive navigation, original local assets and reusable controls.
+- Added student view preferences, review source comparison, independent date saves, upload feedback, filtered selection counts and confirmation dialogs.
+- Added `tests/test_workspace_ui.py`. Exercised both themes with disposable data in headless Edge, including the 200-profile picker, document previews and student history.
+- Next checks include physical Android and additional browser engines, especially embedded PDF support and accessibility with a screen reader.
+
+### Phase 3C — Functional enhancements (implemented)
+
+- Added review enforcement, verified date management, ordered actions, publication snapshots, revisions and guarded synthetic import.
+- Added personal opening and saved states, filters, IST calendar and ICS, notifications, administrator analytics and aggregate CSV.
+- See [the progress log](PHASE3C_PROGRESS.md) for actual verification, [the migration guide](migrations/README.md) for rollout and [the faculty demo](README.md#faculty-demonstration-phase-3c) for a disposable session.
+- Remaining deployment checks include a backup rehearsal on the target database, live MySQL and physical device accessibility.
+
 ### Optional M9 — Enhancements
-Only after core flow is stable: in-app notifications, deadline reminders, search/filtering, admin analytics, export/print, PWA installability, email notifications.
+
+Future work could include print layouts, PWA support and separately approved external delivery.
 
 ## 3. Regression checklist
 - [ ] App starts.

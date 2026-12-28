@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import empty %}
+{% block title %}Analytics · SmartCircular{% endblock %}
+{% macro bar(value,total) %}
+{% if total %}<progress value="{{ value }}" max="{{ total }}" aria-label="{{ value }} of {{ total }}" title="{{ value }} of {{ total }}"></progress> {{ value }}/{{ total }} · {{ '%.1f'|format(value*100/total) }}%{% else %}No data{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>Analytics</h1><p>Current publications or one selected notice. Dates use IST and groups use current profiles.</p></div>
+<a class="button secondary" href="{{ url_for('admin.analytics',format='csv',**filters) }}">Export aggregate CSV</a></div>
+<div class="stack">
+<form class="panel pad filter-fields">
+<label>Circular<select name="notice"><option value="">All published</option>
+{% for id,title,status in choices %}<option value="{{ id }}" {% if filters.notice==id|string %}selected{% endif %}>#{{ id }} · {{ title }} ({{ status|lower }})</option>{% endfor %}</select></label>
+<label>Branch<input name="branch" value="{{ filters.branch }}"></label>
+<label>Semester<input type="number" min="1" name="semester" value="{{ filters.semester }}"></label>
+<label>Published from<input type="date" name="start" value="{{ filters.start }}"></label>
+<label>Published to<input type="date" name="end" value="{{ filters.end }}"></label>
+<button class="button primary">Apply filters</button>
+</form>
+{% if not m.notices %}<div class="panel">{{ empty('files','No publications in this view') }}</div>
+{% else %}
+<div class="metrics panel">
+{% for label,key in [('Circulars','notices'),('Assignments','assignments'),('Unique viewers','unique_viewers'),('Tracked unopened','unopened')] %}
+<div class="metric"><div><small>{{ label }}</small><strong>{{ m[key] }}</strong></div></div>
+{% endfor %}
+</div>
+<div class="split">
+<section class="panel pad stack">
+<h2>Opening rate</h2>
+<div>{{ bar(m.opened,m.tracked) }}</div>
+<p>Opened assignments among those tracked from publication. An opening does not establish comprehension. Unique viewers include observed legacy opens.</p>
+<p>{{ m.assignments-m.tracked }} older assignments excluded from this rate · {{ m.unknown }} with unknown opening history.</p>
+</section>
+<section class="panel pad stack">
+<h2>Checklist completion</h2>
+<div>{{ bar(m.completed,m.actions) }}</div>
+<p>Self-reported completed actions / assigned actions · {{ m.pending }} pending · {{ m.missed }} missed</p>
+<p>Student–circular pairs · {{ m.full }} fully completed · {{ m.partial }} partially completed · {{ m.none }} none completed · {{ m.informational }} informational (excluded)</p>
+</section>
+</div>
+{% for name,rows in groups.items() %}
+<section class="panel"><h2 class="pad">{{ name }} engagement</h2>
+<table><thead><tr><th>{{ name }}</th><th>Assignments</th><th>Opened / tracked</th></tr></thead><tbody>
+{% for key,counts in rows|dictsort %}<tr><td>{{ key }}</td><td data-label="Assigned">{{ counts[2] }}</td><td data-label="Opened">{{ bar(counts[0],counts[1]) }}</td></tr>
+{% else %}<tr><td colspan="3">No assignments</td></tr>{% endfor %}
+</tbody></table></section>
+{% endfor %}
+<section class="panel pad stack"><h2>Publication trend</h2>
+{% for month,count in months.items() %}<div class="toolbar">{{ month }} <progress aria-label="{{ month }}" title="{{ count }} circulars" value="{{ count }}" max="{{ months.values()|max }}"></progress> {{ count }} circulars</div>{% endfor %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

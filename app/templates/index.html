@@ -1,3 +1,32 @@
-{% extends 'base.html' %}{% block title %}SmartCircular · College circular management{% endblock %}{% block content %}
-<section class="landing"><div class="landing-copy"><a class="brand landing-brand" href="{{ url_for('index') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" focusable="false"><path d="M25.7 10.3a12.4 12.4 0 1 0 0 15.4" /><path d="M10.5 14.2h10.8M10.5 20h8.1" /><circle cx="26.2" cy="9.5" r="2.1" /></svg></span><span>Smart<span>Circular</span></span></a><p class="eyebrow">COLLEGE CIRCULAR MANAGEMENT</p><h1>College circulars.<br><em>Handled clearly.</em></h1><p class="lead">One workspace for administrators to review notices and publish the right information to the right students.</p><a class="button primary landing-cta" href="{{ url_for('auth.login') }}">Open workspace <i data-lucide="arrow-up-right"></i></a><div class="landing-process" aria-label="How SmartCircular works"><span><b>01</b> Upload</span><i></i><span><b>02</b> Review</span><i></i><span><b>03</b> Publish</span></div></div><div class="landing-art" aria-hidden="true"><div class="landing-orbit orbit-one"></div><div class="landing-orbit orbit-two"></div><div class="landing-core"><svg viewBox="0 0 120 120"><path d="M39 22h30l17 17v58H39z"/><path d="M69 22v18h17M51 57h24M51 69h24M51 81h15"/></svg></div><span class="art-point point-one"></span><span class="art-point point-two"></span><span class="art-point point-three"></span></div></section>
+{% extends 'base.html' %}
+{% block title %}SmartCircular · College circular management{% endblock %}
+{% block content %}
+<section class="landing">
+  <div class="intro">
+    <p class="eyebrow">{{ icon('cap') }} College notices &amp; deadlines</p>
+    <h1>From circulars<br>to <em>clear actions.</em></h1>
+    <p>Find the notices that apply to you, see what’s due and keep track of each step in one place.</p>
+    <a class="button primary" href="{{ url_for('auth.login') }}">Open workspace {{ icon('right') }}</a>
+  </div>
+  <div class="example">
+    <div class="sample panel">
+      <div class="sample-cover"><span class="eyebrow">Sample circular</span>{% include '_campus.html' %}</div>
+      <div class="pad">
+        <h2>Student research fellowship</h2>
+        <p class="inline">{{ icon('calendar') }} Applications due tomorrow</p>
+        <div class="sample-task">{{ icon('done') }}<s>Prepare a project proposal</s></div>
+        <div class="sample-task"><span></span>Submit the signed form</div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="features" aria-label="How it works">
+  {% for glyph, title, copy in [
+    ('files','Relevant notices','Administrators review each circular and choose who receives it.'),
+    ('calendar','Deadlines at a glance','See approaching deadlines alongside the actions they belong to.'),
+    ('tasks','Personal checklists','Mark steps complete and revisit past notices in your archive.')
+  ] %}
+  <article><span class="tile">{{ icon(glyph) }}</span><div><h2>{{ title }}</h2><p>{{ copy }}</p></div></article>
+  {% endfor %}
+</section>
 {% endblock %}

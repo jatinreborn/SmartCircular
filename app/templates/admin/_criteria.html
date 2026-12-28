@@ -1,0 +1,30 @@
+{% set eligibility = circular.eligibility %}
+<h2 id="criteria">{{ icon('cap') }} Eligibility</h2>
+{% if eligibility and eligibility.exclusions %}
+<p class="notice warning">Check these source restrictions manually when selecting recipients. Automatic matching uses only branch, semester and CGPA. {{ eligibility.exclusions }}</p>
+{% endif %}
+{% for label, name, options, values in [
+  ('Branches','branches',branch_options,eligibility.branches_csv if eligibility else ''),
+  ('Semesters','semesters',semester_options,eligibility.semesters_csv if eligibility else '')
+] %}
+<fieldset>
+  <legend>{{ label }} <small>Leave clear for all</small></legend>
+  {% set selected = (values or '').split(',')|map('trim')|list %}
+  <div class="choices">
+    {% for option in options %}
+    <label><input type="checkbox" name="{{ name }}" value="{{ option }}" {% if option|string in selected %}checked{% endif %}>{{ option }}</label>
+    {% else %}<p>No profile options available.</p>{% endfor %}
+  </div>
+</fieldset>
+{% endfor %}
+<fieldset>
+  <legend>CGPA range <small>Optional</small></legend>
+  {% for kind, value, fallback in [('minimum',eligibility.minimum_cgpa if eligibility else none,0), ('maximum',eligibility.maximum_cgpa if eligibility else none,10)] %}
+    {% set short = kind[:3] %}
+    <div class="limit">
+      <label><input type="checkbox" id="{{ short }}-cgpa-enabled" name="{{ short }}_cgpa_enabled" value="yes" {% if value is not none %}checked{% endif %}> {{ kind|title }}</label>
+      <input type="range" id="{{ kind }}-cgpa" aria-label="{{ kind|title }} CGPA slider" min="0" max="10" step="0.1" value="{{ value if value is not none else fallback }}" {% if value is none %}disabled{% endif %}>
+      <input type="number" id="{{ kind }}-cgpa-number" aria-label="{{ kind|title }} CGPA" name="{{ kind }}_cgpa" min="0" max="10" step="0.1" value="{{ '%.1f'|format(value) if value is not none else '' }}" placeholder="Off" {% if value is none %}disabled{% endif %}>
+    </div>
+  {% endfor %}
+</fieldset>

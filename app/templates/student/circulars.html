@@ -1,14 +1,67 @@
-{% extends 'base.html' %}{% block title %}My circulars · SmartCircular{% endblock %}{% block content %}
-<div class="page-head student-list-head"><div><p class="eyebrow">YOUR NOTICEBOARD</p><h1>My circulars</h1><p>Every published notice assigned to your student profile.</p></div><span class="notice-count">{{ circulars|length }} <small>notices</small></span></div>
-<form class="filter-row student-search"><input name="q" value="{{ search }}" placeholder="Search by title or summary"><button class="button secondary"><i data-lucide="search"></i> Search</button></form>
-<section class="card-grid student-circular-grid">
-{% for circular in circulars %}
-<a class="student-circular" href="{{ url_for('student.circular_detail', circular_id=circular.id) }}">
-  <div class="student-card-top"><span class="tag">PUBLISHED {{ circular.published_at.strftime('%d %b') }}</span><span class="student-card-icon"><i data-lucide="file-text"></i></span></div>
-  <h2>{{ circular.title }}</h2><p>{{ circular.generated_summary or 'Open the notice to review the full details.' }}</p>
-  <div class="student-card-meta"><span><i data-lucide="paperclip"></i>{{ circular.document_requirements|length }} documents</span><span><i data-lucide="calendar"></i>{{ circular.deadlines|length }} dates</span></div>
-  <span class="read-link">View notice <i data-lucide="arrow-up-right"></i></span>
-</a>
-{% else %}<div class="empty panel"><i data-lucide="search-x"></i><h3>No matching circulars</h3><p>Try a different search, or check again when an administrator publishes a notice for you.</p></div>{% endfor %}
+{% extends 'base.html' %}
+{% from 'student/_progress.html' import progress %}
+{% from '_ui.html' import empty %}
+{% block title %}{{ 'Archive' if view=='archive' else 'My circulars' }} · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My circulars</h1><p>Notices move to the archive after their final deadline in India.</p></div>
+  <div class="switch" role="group" aria-label="Circular layout">
+    <button data-layout-choice="cards" title="Card view" aria-label="Card view">{{ icon('grid') }}</button>
+    <button data-layout-choice="list" title="List view" aria-label="List view">{{ icon('list') }}</button>
+  </div>
+</div>
+<nav class="tabs" aria-label="Circular views">
+  {% for key,label,count in [('active','Active Circulars',active_count),('archive','Archive',archive_count),('saved','Saved',saved_count)] %}
+  <a {% if view==key %}aria-current="page"{% endif %} href="{{ url_for('student.circulars',view=key,**filters) }}">{{ label }} ({{ count }})</a>
+  {% endfor %}
+</nav>
+<form class="stack browse">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="actions">
+    <label class="search">{{ icon('search') }}<input type="search" name="q" value="{{ search }}" aria-label="Search circulars" placeholder="Title or summary"></label>
+    <button class="button secondary">Apply filters</button>
+    {% if filters %}<a href="{{ url_for('student.circulars',view=view) }}">Clear</a>{% endif %}
+    <span class="muted">{{ unread_count }} unread</span>
+  </div>
+  <details {% if filters|length > (1 if search else 0) %}open{% endif %}>
+    <summary>Filters &amp; sorting</summary>
+    <div class="filter-fields">
+      {% for key,label,options in [
+        ('read','Reading',[('','All'),('read','Read'),('unread','Unread')]),
+        ('completion','Checklist',[('','All'),('Completed','Completed'),('Partially Completed','Partial'),('Missed','None completed'),('Informational','Informational')]),
+        ('sort','Order',[('','Recently expired' if view=='archive' else 'Newest first'),('newest','Newest'),('oldest','Oldest'),('nearest','Nearest deadline'),('title','Title A–Z')])
+      ] %}
+      <label>{{ label }}<select name="{{ key }}">{% for value,text in options %}<option value="{{ value }}" {% if filters.get(key)==value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+      {% endfor %}
+      <label class="inline"><input type="checkbox" name="bookmarked" {% if filters.bookmarked %}checked{% endif %}>Saved only</label>
+      {% for key in ['published_from','published_to','due_from','due_to'] %}
+      <label>{{ key|replace('_',' ')|title }}<input type="date" name="{{ key }}" value="{{ filters.get(key,'') }}"></label>
+      {% endfor %}
+    </div>
+  </details>
+</form>
+{% if notices %}
+<section class="notice-grid">
+  {% for notice in notices %}
+  {% set c = notice.circular %}
+  <a class="panel notice-card" href="{{ url_for('student.circular_detail', circular_id=c.id,view=view,**filters) }}">
+    <div class="notice-copy">
+      <div class="inline meta">{{ icon('file') }} Published {{ (c.published_at|india_time).strftime('%d %b %Y') if c.published_at }}</div>
+      <h2>{{ c.title }}</h2>
+      {% if notice.unread %}<span class="badge">Unread</span>{% endif %}
+      {% if notice.saved %}<span class="badge good">Saved</span>{% endif %}
+      <p class="preview">{{ c.generated_summary or 'Open this notice for details.' }}</p>
+    </div>
+    <div class="notice-facts">
+      {% if notice.deadline %}
+      <span class="badge {{ 'state-expired' if notice.expired else 'blue' }}">{{ icon('calendar') }} {{ 'Expired after' if notice.expired else 'Due' }} {{ notice.deadline.strftime('%d %b %Y') }}</span>
+      {% else %}<span class="badge neutral">No deadline</span>{% endif %}
+      <span class="meta">{{ c.document_requirements|length }} document{{ 's' if c.document_requirements|length != 1 }} · {{ notice.display_dates|length }} date{{ 's' if notice.display_dates|length != 1 }}</span>
+    </div>
+    {{ progress(notice) }}
+    {{ icon('chevron') }}
+  </a>
+  {% endfor %}
 </section>
+{% else %}<div class="panel">{{ empty('search' if search else 'files', 'No matching circulars.' if filters else 'No saved circulars yet.' if view=='saved' else 'No expired circulars yet.' if view=='archive' else 'No active circulars.', 'Try a different title or summary.' if search else '') }}</div>{% endif %}
 {% endblock %}

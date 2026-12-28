@@ -1,50 +1,37 @@
 {% extends 'base.html' %}
 {% block title %}Upload circular · SmartCircular{% endblock %}
 {% block content %}
-<section class="page-head upload-page-head">
-  <div>
-    <p class="eyebrow">CIRCULAR INTAKE</p>
-    <h1>Upload a circular</h1>
-    <p>Start with the original notice. Review and approve its details before publication.</p>
-  </div>
-</section>
-
-<form class="panel upload-workspace" method="post" enctype="multipart/form-data">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-  <div class="upload-workspace-heading">
-    <div>
-      <span class="upload-index">01</span>
-      <h2>Original document</h2>
+<div class="page-head"><div><h1>Upload a circular</h1><p>Start with the original notice. You’ll review the details before publication.</p></div></div>
+<div class="split">
+  <form class="panel pad stack upload" method="post" enctype="multipart/form-data" data-busy-label="Processing document…">
+    {{ csrf() }}
+    {% if previous %}
+    <input type="hidden" name="revision_of" value="{{ previous.id }}">
+    <div class="notice warning">Revising #{{ previous.id }} · {{ previous.title }}. The existing publication remains available until the revision is approved. Even an identical source will start a separate review.</div>
+    {% endif %}
+    <h2>Original document</h2>
+    <label class="drop">
+      <span class="tile">{{ icon('upload') }}</span>
+      <strong>Drop a file here or <span>browse files</span></strong>
+      <small>{{ config.ALLOWED_EXTENSIONS|sort|join(' · ')|upper }} · {{ '%g'|format(config.MAX_CONTENT_LENGTH / 1048576) }} MB request limit</small>
+      <input required id="circular-document" type="file" name="document" aria-label="Choose original document"
+             accept=".{{ config.ALLOWED_EXTENSIONS|sort|join(',.') }}" data-limit="{{ config.MAX_CONTENT_LENGTH }}">
+    </label>
+    <div class="chosen" hidden>{{ icon('file') }}<output for="circular-document"></output>
+      <button type="button" class="link" data-replace>Replace</button>
+      <button type="button" class="icon-button danger" aria-label="Remove file" title="Remove file" data-remove>{{ icon('x') }}</button>
     </div>
-    <span class="upload-format">PDF · JPG · PNG · TXT</span>
-  </div>
-
-  <label class="upload-drop upload-drop-refined" for="circular-document">
-    <span class="upload-file-symbol" aria-hidden="true"><i data-lucide="file-up"></i></span>
-    <strong class="upload-prompt">Choose a document</strong>
-    <span class="upload-subprompt">Select the circular from your device</span>
-    <span class="upload-file-control">
-      <input id="circular-document" type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.txt" required>
-    </span>
-    <span class="upload-limit">Maximum file size: 10 MB</span>
-  </label>
-
-  <div class="upload-title-block">
-    <div class="upload-workspace-heading">
-      <div>
-        <span class="upload-index">02</span>
-        <h2>Internal title <span class="upload-optional">Optional</span></h2>
-      </div>
+    <p class="notice danger" role="alert" hidden></p>
+    <label>Internal title <small>Optional</small><input name="title" maxlength="255" placeholder="Enter a title or use the extracted one"></label>
+    <div class="toolbar"><a class="button secondary" href="{{ url_for('admin.circulars') }}">Cancel</a>
+      <button class="button primary" type="submit">Upload document {{ icon('right') }}</button>
     </div>
-    <input class="upload-title-input" name="title" maxlength="255" placeholder="Add a title for identifying this draft">
-  </div>
-
-  <div class="upload-footer">
-    <p>Uploaded documents are saved as drafts for administrator review.</p>
-    <button class="button primary upload-submit" type="submit">
-      Upload document <i data-lucide="arrow-up-right"></i>
-    </button>
-  </div>
-</form>
+  </form>
+  <aside class="panel pad stack guide">
+    <h2>Before you upload</h2>
+    <div><h3>Choose a clear source</h3><p>Use a text PDF when available. Scanned documents and photos need OCR.</p></div>
+    <div><h3>Check the draft</h3><p>Compare the extracted text, summary, deadlines and eligibility with the original notice.</p></div>
+    <div><h3>Control distribution</h3><p>Students see the notice only after you select recipients and approve publication.</p></div>
+  </aside>
+</div>
 {% endblock %}

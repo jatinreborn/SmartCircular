@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import empty %}
+{% block title %}Calendar · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Calendar</h1><p>Reviewed dates and your checklist · Indian Standard Time</p></div>
+<a class="button secondary" href="{{ url_for('student.calendar_view',kind=kind) }}">Today</a></div>
+<nav class="tabs">
+  <a {% if not agenda %}aria-current="page"{% endif %} href="{{ url_for('student.calendar_view',month=month.strftime('%Y-%m'),kind=kind) }}">Month</a>
+  <a {% if agenda %}aria-current="page"{% endif %} href="{{ url_for('student.calendar_view',view='agenda',kind=kind) }}">Upcoming agenda</a>
+</nav>
+<div class="toolbar">
+  {% if not agenda %}
+  <div class="actions">
+    {% for key,day,glyph in [('Previous',previous,'left'),('Next',following,'right')] %}
+    {% if loop.last %}<h2>{{ month.strftime('%B %Y') }}</h2>{% endif %}
+    <a class="icon-button" aria-label="{{ key }} month" href="{{ url_for('student.calendar_view',month=day.strftime('%Y-%m'),kind=kind) }}">{{ icon(glyph) }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form class="actions">
+    <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
+    {% if agenda %}<input type="hidden" name="view" value="agenda">{% endif %}
+    <label><select name="kind" aria-label="Calendar filter"><option value="">All entries</option>
+    {% for value in ['Submission','Event','Exam','Action','pending','completed','missed'] %}
+    <option value="{{ value }}" {% if kind==value %}selected{% endif %}>{{ value|title }}</option>
+    {% endfor %}</select></label>
+    <button class="button secondary">Filter</button>
+  </form>
+</div>
+{% if not agenda %}
+<div class="panel calendar">
+  {% for label in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<strong>{{ label }}</strong>{% endfor %}
+  {% for week in weeks %}{% for day in week %}
+  <div {% if day==today %}aria-current="date"{% endif %}>
+    {% if day.month==month.month %}
+      {% if day in by_day %}<a href="#day-{{ day }}">{{ day.day }}<small>{{ by_day[day]|length }}</small></a>
+      {% else %}{{ day.day }}{% endif %}
+      {% for e in by_day.get(day,[]) %}<a class="event-name" href="#entry-{{ e.uid }}">{{ e.status|title or e.kind }} · {{ e.title }}</a>{% endfor %}
+    {% endif %}
+  </div>
+  {% endfor %}{% endfor %}
+</div>
+{% endif %}
+<section class="panel">
+{% for day, items in by_day.items() %}
+  <h3 class="pad" id="day-{{ day }}">{{ day.strftime('%A, %d %b %Y') }}</h3>
+  {% for e in items %}
+  <div id="entry-{{ e.uid }}" class="toolbar pad event-line">
+    <div><span class="badge state-{{ e.status }}">{{ e.kind }} {{ e.status|title }}</span>
+      <a href="{{ url_for('student.circular_detail',circular_id=e.notice.circular.id) }}">{{ e.title }}</a>
+      {% if e.title != e.notice.circular.title %}<p>{{ e.notice.circular.title }}</p>{% endif %}
+    </div>
+    <a class="link" href="{{ url_for('student.download_event',uid=e.uid) }}">Download ICS</a>
+  </div>
+  {% endfor %}
+{% else %}{{ empty('calendar','No dates in this view') }}{% endfor %}
+</section>
+{% endblock %}

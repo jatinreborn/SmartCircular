@@ -1,0 +1,30 @@
+<form class="panel pad filter-panel" method="get">
+  <div class="actions">
+    <label class="search">{{ icon('search') }}<input type="search" name="q" value="{{ filters.search }}" placeholder="Name, USN or email" aria-label="Search students"></label>
+    <button class="button primary">Apply filters</button>
+    <a class="button secondary" href="{{ url_for('admin.recipients', circular_id=circular.id) if circular is defined else url_for('admin.students') }}">Clear</a>
+  </div>
+  <details {% if filters.branch or filters.semester or filters.section or filters.academic_year or filters.min_cgpa is not none or filters.max_cgpa is not none %}open{% endif %}>
+    <summary>{{ icon('settings') }} Academic filters</summary>
+    <div class="filter-grid">
+      {% for key, label, options in [
+        ('branch','Branch',['CSE','AIDS','AIML','ECE','MECH']),
+        ('semester','Semester',range(1,9)),
+        ('section','Section',['A','B','C','D']),
+        ('academic_year','Academic year',['2025-26','2026-27'])
+      ] %}
+      <label>{{ label }}
+        <select name="{{ key }}">
+          <option value="">All</option>
+          {% for item in options %}
+          <option value="{{ item }}" {% if filters[key] == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      {% for key, label in [('min_cgpa','Minimum CGPA'), ('max_cgpa','Maximum CGPA')] %}
+      <label>{{ label }}<input type="number" name="{{ key }}" min="0" max="10" step="0.1" value="{{ filters[key] if filters[key] is not none else '' }}" placeholder="No limit"></label>
+      {% endfor %}
+    </div>
+  </details>
+</form>

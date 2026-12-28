@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Synthetic import · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Import synthetic students</h1>
+<p>Fictional profiles only · @example.invalid addresses · UTF-8 CSV · up to 200 profiles and 64 KiB</p></div>
+<a class="button secondary" href="?template=1">Download template</a></div>
+<div class="stack">
+<form class="panel pad stack" method="post" enctype="multipart/form-data">
+  {{ csrf() }}<label>Choose CSV <input type="file" name="document" accept=".csv" required></label>
+  <button class="button secondary">Validate and preview</button>
+</form>
+{% for error in errors %}<div class="notice danger" role="alert">{{ error }}</div>{% endfor %}
+{% if token %}
+<form class="panel pad stack" method="post" data-busy-label="Importing…">
+  {{ csrf() }}<input type="hidden" name="preview" value="{{ token }}">
+  <h2>Review {{ rows|length }} profiles</h2>
+  <p>Optional individual passwords enable demo sign-in. Blank entries receive a random password that is never displayed. Confirm within 15 minutes.</p>
+  {% for row in rows %}
+  <div class="stack">
+    <strong>{{ row.full_name }} · {{ row.usn }} · {{ row.email }}</strong>
+    <p>{{ row.branch }} · Semester {{ row.semester }} · Section {{ row.section }} · {{ row.academic_year }} · CGPA {{ row.cgpa }}</p>
+    <label>Password for {{ row.usn }}<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
+  </div>
+  {% endfor %}
+  <button class="button primary" name="step" value="confirm">Confirm synthetic import</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

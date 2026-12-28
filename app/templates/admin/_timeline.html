@@ -1,0 +1,10 @@
+{% from '_ui.html' import empty %}
+<div class="timeline">
+{% for item in entries %}
+  <article>
+    <h3>{{ item.action|replace('_',' ')|title }}</h3>
+    <p>{{ item.entity_type|title }} #{{ item.entity_id or '—' }}{% if item.details %} · {{ item.details }}{% endif %}</p>
+    <small>{{ (item.timestamp|india_time).strftime('%d %b %Y, %I:%M %p') }} IST{% if not compact %} · {{ item.user.email if item.user else 'System' }}{% endif %}</small>
+  </article>
+{% else %}{{ empty('history','No events have been recorded.') }}{% endfor %}
+</div>

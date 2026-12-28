@@ -34,7 +34,7 @@ def suggest_recipients(eligibility: CircularEligibility | None, students: list[S
             if student.cgpa < eligibility.minimum_cgpa:
                 results.append(MatchResult(student, False, f"CGPA {student.cgpa:.2f} is below {eligibility.minimum_cgpa:.2f}."))
                 continue
-            reasons.append(f"CGPA {student.cgpa:.2f} meets the minimum.")
+            reasons.append(f"CGPA {student.cgpa:.2f} meets the minimum of {eligibility.minimum_cgpa:.2f}")
         if eligibility.maximum_cgpa is not None:
             if student.cgpa is None:
                 results.append(MatchResult(student, False, "CGPA is missing for an explicit CGPA requirement."))
@@ -42,7 +42,7 @@ def suggest_recipients(eligibility: CircularEligibility | None, students: list[S
             if student.cgpa > eligibility.maximum_cgpa:
                 results.append(MatchResult(student, False, f"CGPA {student.cgpa:.2f} exceeds the maximum of {eligibility.maximum_cgpa:.2f}."))
                 continue
-            reasons.append(f"CGPA {student.cgpa:.2f} is within the maximum.")
+            reasons.append(f"CGPA {student.cgpa:.2f} is within the maximum of {eligibility.maximum_cgpa:.2f}")
         reasons.append("All branches" if not branches else f"Branch {student.branch} matches")
         if semesters:
             reasons.append(f"semester {student.semester} matches")

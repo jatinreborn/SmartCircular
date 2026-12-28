@@ -34,6 +34,12 @@ flowchart TD
 - Responsive layouts.
 - Frontend hiding is not a substitute for backend authorization.
 
+Phase 3B uses `base.html` for navigation, role context, flashes and a native confirmation dialog. Shared Jinja macros live in `_ui.html`. Local SVG symbols and system fonts avoid third-party asset requests. Shared CSS defines semantic colours and components. Each authenticated role loads one additional stylesheet.
+
+`preferences.js` applies the stored appearance before CSS loads. Local storage contains only display preferences. `app.js` manages keyboard navigation, preferences, confirmation and busy feedback. `admin.js` handles source switching, upload feedback, unsaved edits, CGPA controls and selected counts. The preview uses the administrator's existing authorized original URL. Individual date saves post the existing CSRF-protected form and check the returned review page before updating the displayed candidate. The main editor and other date fields stay in place. Student completion uses the existing server round trip.
+
+The administrative review queue combines DRAFT and PENDING_REVIEW. The directory and recipient query eager-load user records for the email display. Presentation changes do not alter the matching rules or the publication transaction.
+
 ### Flask application
 - Routes/controllers handle HTTP requests.
 - Services implement upload, extraction, AI generation, matching, review, publication and dashboard use cases.
@@ -187,7 +193,29 @@ Design exact field types and migrations before implementation.
 - `student_checklist_progress`: checklist item, student, completion state and timestamp.
 - `audit_logs`: actor, circular, action, details and timestamp.
 
-Use foreign keys, indexes, uniqueness constraints and transactions. Decide whether suggested and approved recipients belong in one table or separate tables during detailed schema design.
+Use foreign keys, indexes, uniqueness constraints and transactions. The unique student and circular pair in `circular_recipients` holds the current matching state.
+
+### Student progress (Phase 3A)
+
+`app/services/student_progress.py` scopes notices to `PUBLISHED` and the student's `selected` recipient row. Task reads require both the student's ID and a visible parent. The same scope protects details, original downloads and task changes. Administrator `ARCHIVED` removes access even if recipient and task rows remain.
+
+The service batches related dates, actions, personal tasks and requested documents. It classifies assignments in memory once per request before applying the dashboard limits of eight notices and six upcoming actions. Counts cover the entire matching set. Expiration and missed status are derived without database writes or scheduled jobs.
+
+- Only non-null `CircularDeadline` values with type `submission_deadline` and verification status `reviewed` qualify. Saving an individual date verifies it. Extraction, AI text, general review and publication alone do not. Issue, event, examination, interview and ambiguous dates cannot set a deadline through this classification.
+- Take the maximum of qualifying dates, published `CircularAction.due_date` values and this student's `StudentTask.due_date` values, including completed items. Publication copies action dates when present. Never inspect a peer's task dates. Without any date, the notice remains active.
+- An individual student task date overrides the fallback final deadline. Compare strictly before the local calendar day. `india_today` accepts an aware instant and uses Asia/Kolkata with a UTC+05:30 fallback when Windows lacks IANA data. Stored naive UTC timestamps display in IST.
+- Completed takes precedence over missed. The past-due check locks both states on POST. Hidden records return 404, visible locked actions return 403. Personal archive badges summarize saved progress without inferring when an external submission occurred.
+
+### Review, engagement and reporting (Phase 3C)
+
+- The administrator blueprint serializes draft writes using a conditional update. The publication service checks saved review, date verification and selection, conditionally claims the draft, resolves selected profiles, snapshots deterministic explanations and creates tasks, tracking rows and audit records in one transaction. Matching checks branch, semester and CGPA. Additional source restrictions require human inspection. Provider failure on a new upload uses labelled local excerpts. Failed regeneration leaves the saved draft intact.
+- Exact SHA-256 content matches redirect to an existing record unless the administrator explicitly revises its source. Failed extractions can be retried. `circular_revisions.circular_id` identifies the replacement and `previous_id` references its predecessor. Publication conditionally withdraws a still-current parent. A conflicting replacement rolls back. Linked history is protected from deletion.
+- `recipient_engagement.recipient_id` is a one-to-one foreign key to the assignment. An authorized detail request records the first observed opening using SQL COALESCE and clears personal unread. Bookmark and unread controls use CSRF-protected POST. Existing assignments start with unknown history and a personal unread default. Only new publications enable `tracked_from_start`.
+- `schedule.py` derives all-day occurrences and alerts from reviewed dates and effective task dates. A task on the submission day represents that submission. Calendar months and reminders use IST. Downloads use escaped and folded iCalendar records. `notification_reads` has a composite primary key of recipient and event key. A deadline changing from upcoming to due today creates a distinct alert. Withdrawal removes access via the publication scope.
+- `analytics.py` aggregates selected assignments and the same task classification, splitting tracked rates from distinct observed viewers. It uses current student groups and IST publication months. The administrator can inspect a withdrawn circular individually. Queries batch related rows and aggregation runs in memory. Reassess for large deployments.
+- `student_import.py` validates bounded fictional CSV input. An administrator-bound signed preview expires after 15 minutes. Confirmation revalidates duplicates and hashes individual credentials before a single commit. Passwords stay out of the template, preview token and logs.
+
+See the [additive database upgrade](migrations/README.md) for the separate Alembic lineage and recovery procedure.
 
 ## 6. Security and privacy
 - Hash passwords using a recognized secure method.

@@ -1,0 +1,32 @@
+{# Original architectural line drawing. The outer colour follows the theme. #}
+<svg class="campus" viewBox="0 0 560 150" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+  <defs>
+    <g id="bay">
+      <path d="M0 0h27v62H0zm1 3h25M6 28V15a7.5 7.5 0 0 1 15 0v13zM0 32h27M6 59V45a7.5 7.5 0 0 1 15 0v14z"/>
+      <path opacity=".55" d="M9 28V15q4-9 9 0v13M9 59V45q4-9 9 0v14M6 15h15M6 45h15M13 15v13m0 17v14"/>
+    </g>
+    <g id="wing">
+      <path d="M0 82v-9l18-14h129v23M0 73h140M8 70h125M15 64h110"/>
+      {% for i in range(5) %}<use href="#bay" x="{{ 27*i }}" y="78"/>{% endfor %}
+    </g>
+    <g id="tree">
+      <path d="M0 0v-46M0-10l-7-9m7 2 8-9M0-26l-6-8M0-33l4-5"/>
+      <path d="M1-6c-23 1-17-17-13-27 4-11 6-22 12-22s9 13 12 23C17-19 18-6 1-6Z"/>
+    </g>
+  </defs>
+  <g opacity=".45">
+    <circle cx="404" cy="65" r="48" fill="currentColor" fill-opacity=".14"/>
+    <path d="M30 90h29q15-22 29-5h25m-21-40h30q20-25 36-4h42m195 4h34q16-20 28 0h30M78 99h48m-103 8h83M507 64h47M163 51h58"/>
+    <path d="M232 31l6 3 6-5m-24-11 6 3 7-5m242 3 5 4 7-5"/>
+  </g>
+  <use href="#wing" x="148"/><use href="#wing" transform="translate(518 0) scale(-1 1)"/>
+  <path d="M312 50V31h42v19M308 31l25-18 25 18zM316 26q3-21 17-21t17 21M333 5V0M319 45V35h28v10"/>
+  <path d="M267 78l66-40 66 40zm7-4 59-32 59 32M269 78v6h128v-6M282 85h102v53H282z" fill="var(--wash)"/>
+  <circle cx="333" cy="61" r="10"/><circle cx="333" cy="61" r="8"/><path d="M333 56v6l4 2"/>
+  {% for i in [277,295,313,344,362,380] %}
+  <g transform="translate({{ i }} 84)" fill="var(--wash)"><path d="M0 0h10v4H0zM2 4h6v45H2zM0 49h10v5H0zM5 4v45"/></g>
+  {% endfor %}
+  <path d="M325 138v-28a8 8 0 0 1 16 0v28M333 102v36M268 138h130v4H268zm-8 4h146v4H260zM7 146h540M95 141h170m141 0h154"/>
+  <g fill="var(--wash)"><use href="#tree" x="135" y="142"/><use href="#tree" x="177" y="142"/><use href="#tree" x="503" y="142"/><use href="#tree" x="537" y="142"/></g>
+  <path d="M53 141q6-17 24-12 24-25 38 1 15-7 19 11M188 141q6-12 16-5 12-21 27-3 17-6 18 8M408 141q8-16 22-8 23-24 39-1 20-7 24 9" fill="var(--wash)"/>
+</svg>

@@ -1,7 +1,7 @@
 """Database entities for the review-first circular workflow."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -9,9 +9,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .extensions import db, login_manager
 
 
+def utc_timestamp() -> datetime:
+    """Match existing naive UTC values on SQLite and MySQL."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 class TimestampMixin:
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_timestamp)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_timestamp, onupdate=utc_timestamp)
 
 
 class User(UserMixin, TimestampMixin, db.Model):
@@ -141,7 +146,7 @@ class CircularRecipient(db.Model):
     student_id = db.Column(db.Integer, db.ForeignKey("student_profiles.id"), nullable=False, index=True)
     match_reason = db.Column(db.Text, nullable=True)
     matching_status = db.Column(db.String(30), nullable=False, default="suggested")  # suggested|selected|removed
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_timestamp)
     circular = db.relationship("Circular", back_populates="recipients")
     student = db.relationship("StudentProfile", back_populates="recipients")
 
@@ -170,5 +175,32 @@ class AuditLog(db.Model):
     entity_type = db.Column(db.String(50), nullable=False)
     entity_id = db.Column(db.Integer, nullable=True, index=True)
     details = db.Column(db.Text, nullable=True)
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=utc_timestamp, index=True)
     user = db.relationship("User")
+
+class Engagement(db.Model):
+    """Personal preferences and the first observed opening of one assignment."""
+    __tablename__ = "recipient_engagement"
+    recipient_id = db.Column(db.Integer, db.ForeignKey("circular_recipients.id", ondelete="CASCADE"), primary_key=True)
+    first_opened_at = db.Column(db.DateTime)
+    unread = db.Column(db.Boolean, nullable=False, default=True)
+    saved = db.Column(db.Boolean, nullable=False, default=False)
+    tracked_from_start = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class NotificationRead(db.Model):
+    __tablename__ = "notification_reads"
+    recipient_id = db.Column(db.Integer, db.ForeignKey("circular_recipients.id", ondelete="CASCADE"), primary_key=True)
+    event_key = db.Column(db.String(100), primary_key=True)
+
+
+class Revision(db.Model):
+    __tablename__ = "circular_revisions"
+    circular_id = db.Column(db.Integer, db.ForeignKey("circulars.id"), primary_key=True)
+    previous_id = db.Column(db.Integer, db.ForeignKey("circulars.id"), nullable=False, index=True)
+
+
+CircularRecipient.engagement = db.relationship(Engagement, uselist=False, cascade="all, delete-orphan")
+CircularRecipient.reads = db.relationship(NotificationRead, cascade="all, delete-orphan")
+Circular.revision = db.relationship(Revision, foreign_keys=[Revision.circular_id], uselist=False,
+                                    cascade="all, delete-orphan")

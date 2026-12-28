@@ -1,145 +1,173 @@
 {% extends 'base.html' %}
+{% from '_ui.html' import badge %}
 {% block title %}Review circular · SmartCircular{% endblock %}
 {% block content %}
-<div class="page-head">
+{% set published = circular.publication_status in ['PUBLISHED','ARCHIVED'] %}
+{% set failed = circular.processing_status == 'FAILED' %}
+{% set original = url_for('admin.download_original',circular_id=circular.id) %}
+{% set pending = circular.deadlines|rejectattr('verification_status','in',['reviewed','rejected'])|list|length %}
+<div class="page-head review-heading">
   <div>
-    <p class="eyebrow">REVIEW WORKSPACE</p>
-    <h1>{{ circular.title }}</h1>
-    <p>
-      <span class="badge {{ circular.publication_status|lower }}">{{ circular.publication_status|replace('_',' ')|title }}</span>
-      {% if circular.processing_status == 'ANALYZED' %}
-        <span class="badge neutral">Analysis ready</span>
-      {% elif circular.processing_status == 'FAILED' %}
-        <span class="badge danger">Extraction failed</span>
-      {% elif circular.reviewed_at %}
-        <span class="badge neutral">Draft saved · awaiting publication</span>
-      {% else %}
-        <span class="badge neutral">Awaiting review</span>
-      {% endif %}
-    </p>
-  </div>
-  <div class="head-actions">
-    <a class="button secondary" target="_blank" href="{{ url_for('admin.download_original', circular_id=circular.id) }}"><i data-lucide="file-text"></i>View original</a>
-    {% if circular.publication_status != 'PUBLISHED' and circular.extracted_text %}
-    <form method="post" action="{{ url_for('admin.rerun_analysis', circular_id=circular.id) }}" data-busy-form data-busy-label="Generating draft…">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button secondary" type="submit"><i data-lucide="refresh-cw"></i>Regenerate draft</button>
-    </form>
-    {% endif %}
-  </div>
-</div>
-
-{% if circular.processing_status == 'FAILED' %}
-<section class="notice danger"><i data-lucide="circle-alert"></i><span>Text extraction failed. The original file is retained, but analysis and publication are unavailable until a readable version is uploaded.</span></section>
-{% else %}
-{% if circular.ai_mode == 'failed' %}
-<section class="notice danger"><i data-lucide="alert-triangle"></i><span><strong>AI draft generation failed.</strong> Extracted text and locally detected details are preserved. Check the AI settings, then retry if needed.</span></section>
-{% elif circular.ai_mode == 'mock' %}
-<section class="notice"><i data-lucide="info"></i><span><strong>Local fallback draft.</strong> No external AI request was made. Treat generated wording as a placeholder and verify every detail against the original notice.</span></section>
-{% endif %}
-
-<div class="review-layout">
-  <form class="panel form-panel" method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="panel-head">
-      <div><h2>Review circular details</h2><p>Check the extracted facts and edit anything that does not match the original notice.</p></div>
-      <span class="badge neutral">SmartCircular draft</span>
+    <div class="inline">
+      {{ badge(circular.publication_status) }}
+      {% if circular.processing_status != circular.publication_status %}{{ badge(circular.processing_status) }}{% endif %}
     </div>
-    <p class="muted">Review the prepared information, verify it against the original notice, and approve the details before publication.</p>
-    <label>Title<input name="title" value="{{ circular.title }}" required></label>
-    <label>Student-facing summary<textarea name="summary" rows="3" required>{{ circular.generated_summary or '' }}</textarea></label>
-    <label>Detailed explanation<textarea name="detailed_summary" rows="5">{{ circular.detailed_summary or '' }}</textarea></label>
-    <section class="eligibility-editor">
-      <div class="eligibility-field">
-        <div class="eligibility-heading"><strong>Eligible branches</strong><span>Choose one or more branches. Leave all clear for every branch.</span></div>
-        <div class="choice-chips">
-          {% set selected_branches = (circular.eligibility.branches_csv or '').split(',') if circular.eligibility else [] %}
-          {% for branch in branch_options %}
-          <label class="choice-chip"><input type="checkbox" name="branches" value="{{ branch }}" {% if branch in selected_branches %}checked{% endif %}><span>{{ branch }}</span></label>
-          {% endfor %}
-        </div>
-      </div>
-      <div class="eligibility-field">
-        <div class="eligibility-heading"><strong>Eligible semesters</strong><span>Leave all clear for every semester.</span></div>
-        <div class="choice-chips">
-          {% set selected_semesters = (circular.eligibility.semesters_csv or '').split(',') if circular.eligibility else [] %}
-          {% for semester in semester_options %}
-          <label class="choice-chip"><input type="checkbox" name="semesters" value="{{ semester }}" {% if semester|string in selected_semesters %}checked{% endif %}><span>Semester {{ semester }}</span></label>
-          {% endfor %}
-        </div>
-      </div>
-      <div class="eligibility-field cgpa-field cgpa-range-field">
-        <div class="eligibility-heading"><strong>CGPA range</strong><span>Set a minimum, maximum, or both. Leave a limit disabled if the circular does not specify it.</span></div>
-        <div class="cgpa-limit-grid">
-          <div class="cgpa-limit">
-            <label class="toggle-choice"><input type="checkbox" id="min-cgpa-enabled" name="min_cgpa_enabled" value="yes" {% if circular.eligibility and circular.eligibility.minimum_cgpa is not none %}checked{% endif %}><span>Minimum CGPA</span></label>
-            <div class="cgpa-control">
-              <input type="range" id="minimum-cgpa" min="0" max="10" step="0.1" value="{{ circular.eligibility.minimum_cgpa if circular.eligibility and circular.eligibility.minimum_cgpa is not none else 0 }}" {% if not circular.eligibility or circular.eligibility.minimum_cgpa is none %}disabled{% endif %}>
-              <input class="cgpa-number" type="number" id="minimum-cgpa-number" name="minimum_cgpa" min="0" max="10" step="0.1" value="{{ '%.1f'|format(circular.eligibility.minimum_cgpa) if circular.eligibility and circular.eligibility.minimum_cgpa is not none else '' }}" placeholder="No min" {% if not circular.eligibility or circular.eligibility.minimum_cgpa is none %}disabled{% endif %}>
-            </div>
-          </div>
-          <div class="cgpa-limit">
-            <label class="toggle-choice"><input type="checkbox" id="max-cgpa-enabled" name="max_cgpa_enabled" value="yes" {% if circular.eligibility and circular.eligibility.maximum_cgpa is not none %}checked{% endif %}><span>Maximum CGPA</span></label>
-            <div class="cgpa-control">
-              <input type="range" id="maximum-cgpa" min="0" max="10" step="0.1" value="{{ circular.eligibility.maximum_cgpa if circular.eligibility and circular.eligibility.maximum_cgpa is not none else 10 }}" {% if not circular.eligibility or circular.eligibility.maximum_cgpa is none %}disabled{% endif %}>
-              <input class="cgpa-number" type="number" id="maximum-cgpa-number" name="maximum_cgpa" min="0" max="10" step="0.1" value="{{ '%.1f'|format(circular.eligibility.maximum_cgpa) if circular.eligibility and circular.eligibility.maximum_cgpa is not none else '' }}" placeholder="No max" {% if not circular.eligibility or circular.eligibility.maximum_cgpa is none %}disabled{% endif %}>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <label>Required documents <small>One document per line; verify against the source</small><textarea name="documents" rows="4">{% for item in circular.document_requirements %}{{ item.document_name }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea></label>
-    <label>Student actions <small>One action per line</small><textarea name="actions" rows="5">{% for item in circular.actions %}{{ item.action_description }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea></label>
-    <button class="button primary" type="submit">Save reviewed draft <i data-lucide="save"></i></button>
-  </form>
-  <aside class="review-side">
-    <section class="panel"><h2>Dates found in the notice</h2><p class="muted">These are extracted candidates, not verified deadlines. Compare each one with the original circular.</p>
-      {% for item in circular.deadlines %}
-      <div class="deadline deadline-review-item">
-        <span class="date-box">{{ item.deadline_date.strftime('%d %b') if item.deadline_date else '?' }}</span>
-        <div class="deadline-review-content">
-          <strong>{{ item.deadline_type|replace('_',' ')|title }}</strong>
-          <p>{{ item.description or item.source_text or 'No description recorded.' }}</p>
-          <small>{{ item.confidence }} confidence · {{ 'Verified by administrator' if item.verification_status == 'reviewed' else 'Needs verification' }}</small>
-          {% if circular.publication_status != 'PUBLISHED' %}
-          <details class="deadline-edit">
-            <summary class="button secondary small" aria-label="Edit extracted date"><i data-lucide="pencil"></i> Edit date</summary>
-            <form method="post" action="{{ url_for('admin.update_deadline', circular_id=circular.id, deadline_id=item.id) }}" class="deadline-edit-form">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <label>Date<input type="date" name="deadline_date" value="{{ item.deadline_date.isoformat() if item.deadline_date else '' }}"></label>
-              <label>Date type<select name="deadline_type"><option value="submission_deadline" {% if item.deadline_type == 'submission_deadline' %}selected{% endif %}>Submission deadline</option><option value="event_date" {% if item.deadline_type == 'event_date' %}selected{% endif %}>Event date</option></select></label>
-              <label>Description<input type="text" name="description" maxlength="255" value="{{ item.description or item.source_text or '' }}" placeholder="What does this date refer to?"></label>
-              <button class="button primary small" type="submit"><i data-lucide="save"></i> Save date</button>
-            </form>
-          </details>
-          {% endif %}
-        </div>
-      </div>
-      {% else %}<p class="muted">No candidate dates found.</p>{% endfor %}
-    </section>
-    <section class="panel"><h2>Original extracted text</h2><p class="muted">Source text retained for comparison.</p><pre class="source-text">{{ circular.extracted_text }}</pre></section>
-  </aside>
+    <h1>{{ circular.title }}</h1>
+    {% if circular.revision %}
+    <a href="{{ url_for('admin.review_circular',circular_id=circular.revision.previous_id) }}">Revision of #{{ circular.revision.previous_id }}</a>
+    {% if not published %}<p>Approving this revision withdraws the previous notice for all recipients. Select recipients again.</p>{% endif %}
+    {% endif %}
+  </div>
+  <a class="button secondary" target="_blank" rel="noopener" href="{{ original }}">{{ icon('external') }} Open original</a>
 </div>
-
-<section class="panel publish-panel">
-  <div>
-    <p class="eyebrow">FINAL STEP</p>
-    <h2>Approve and publish</h2>
-    {% if circular.publication_status == 'PUBLISHED' %}
-      <p>This circular is already published. You can archive it if it should no longer appear to students.</p>
-    {% else %}
-      <p>Saving the draft does not publish it. Publication happens only when you select the button and confirm the action.</p>
-      <p class="muted">Before publishing, verify the original notice, summary, eligibility, dates, required documents and selected recipients.</p>
-    {% endif %}
+{% if failed %}
+<div class="notice danger">{{ icon('late') }} Extraction failed. The original is retained. Upload a readable version to continue.</div>
+{% else %}
+<nav class="review-nav" aria-label="Review sections">
+  <div class="inline">
+    <a href="#summary">Summary</a><a href="#criteria">Eligibility</a><a href="#checklist">Checklist</a>
+    <a href="#dates">Dates {% if pending %}({{ pending }}){% endif %}</a><a href="#distribution">Recipients</a>
   </div>
-  <div class="head-actions">
-    <a class="button secondary" href="{{ url_for('admin.recipients', circular_id=circular.id) }}"><i data-lucide="users"></i>Review recipients</a>
-    {% if circular.publication_status == 'PUBLISHED' %}
-      <form method="post" action="{{ url_for('admin.archive', circular_id=circular.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button danger" type="submit" data-confirm="Archive this circular? It will no longer be visible to students.">Archive circular</button></form>
-    {% else %}
-      <form method="post" action="{{ url_for('admin.publish', circular_id=circular.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button primary" type="submit" data-confirm="I have checked the original notice, reviewed the summary and eligibility, and selected the intended recipients. Publish this circular now?">Approve &amp; publish <i data-lucide="send"></i></button></form>
-    {% endif %}
+  {% if not published %}<button class="button primary" form="draft" type="submit">{{ icon('save') }} Save draft</button>{% endif %}
+</nav>
+<div class="review-layout">
+  <aside class="panel source">
+    <div class="panel-head">
+      <div><h2>Source document</h2><p>{{ circular.original_filename }}</p></div>
+      <div class="switch" role="group" aria-label="Document display">
+        <button type="button" aria-pressed="true" aria-controls="source-text">Text</button>
+        <button type="button" aria-pressed="false" aria-controls="source-file">Original</button>
+      </div>
+    </div>
+    <pre tabindex="0" id="source-text">{{ circular.extracted_text or 'No text was extracted. Open the original to compare its contents.' }}</pre>
+    <div id="source-file" hidden>
+      {% if circular.original_filename.rsplit('.',1)[-1]|lower in ['jpg','jpeg','png'] %}
+        <img data-src="{{ original }}" alt="Original circular">
+      {% else %}
+        <iframe data-src="{{ original }}" title="Original circular"></iframe>
+      {% endif %}
+    </div>
+    <div class="source-footer">
+      <span>Compare each field with the original.</span><a href="{{ original }}" target="_blank" rel="noopener">Open separately</a>
+    </div>
+  </aside>
+  <div class="stack editor">
+    <section class="panel pad stack" id="summary">
+      <div class="toolbar">
+        <h2>{{ icon('spark') }} Summary</h2>
+        {% if not published and circular.extracted_text %}
+        <form method="post" action="{{ url_for('admin.rerun_analysis',circular_id=circular.id) }}"
+              data-busy-label="Generating draft…" data-heading="Regenerate draft?" data-action="Regenerate"
+              data-confirm="This replaces both saved summaries using the current analysis configuration. Check the new draft before publishing.">
+          {{ csrf() }}<button class="link" name="confirm_regenerate" value="yes" type="submit" disabled>{{ icon('refresh') }} Regenerate draft</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="notice {{ 'danger' if circular.ai_mode=='failed' else 'warning' if not circular.reviewed_at or circular.processing_status=='ANALYZED' else 'blue' }}">
+        {{ icon('info') }}
+        <span>
+          {% if circular.ai_mode=='mock' %}<strong>Mock mode.</strong> Locally generated example. No AI request was made.
+          {% elif circular.ai_mode=='failed' %}<strong>AI analysis failed.</strong> Check the provider settings or complete the draft manually.
+          {% elif circular.ai_mode in ['local_fallback','fallback','local'] %}<strong>Local fallback.</strong> Check the source excerpts.
+          {% elif circular.ai_mode %}<strong>{{ circular.ai_mode|title }}</strong> · AI-assisted summary.
+          {% else %}No AI provider recorded.{% endif %}
+          {% if not published and circular.processing_status=='ANALYZED' %} Verify the generated wording.
+          {% elif circular.reviewed_at %} Last reviewed {{ (circular.reviewed_at|india_time).strftime('%d %b %Y, %H:%M') }} IST.
+          {% else %} Awaiting review.{% endif %}
+        </span>
+      </div>
+      <form class="stack" id="draft" method="post" data-guard data-busy-label="Saving…">
+        {{ csrf() }}
+        <fieldset class="stack" {% if published %}disabled{% endif %}>
+          <label>Title<input name="title" maxlength="255" value="{{ circular.title }}" required></label>
+          <label>Student-facing summary<textarea name="summary" rows="4" required>{{ circular.generated_summary or '' }}</textarea></label>
+          <label>Detailed explanation<textarea name="detailed_summary" rows="5">{{ circular.detailed_summary or '' }}</textarea></label>
+          {% include 'admin/_criteria.html' %}
+          <h2 id="checklist">{{ icon('tasks') }} Checklist</h2>
+          <label>Required documents <small>One per line</small><textarea name="documents" rows="3">{{ circular.document_requirements|map(attribute='document_name')|join('\n') }}</textarea></label>
+          {% include 'admin/_actions.html' %}
+        </fieldset>
+        {% if not published %}<button class="button primary" type="submit">Save reviewed draft {{ icon('save') }}</button>{% endif %}
+      </form>
+    </section>
+    <section class="panel pad stack" id="dates">
+      <h2>{{ icon('calendar') }} Important dates</h2>
+      {% if not published and circular.deadlines %}
+      <p>{{ pending }} date{{ 's' if pending != 1 }} awaiting verification. Use Edit date and Save date to verify one date. Saving the main draft leaves dates unchanged. Only submissions and checklist due dates affect expiration.</p>
+      {% endif %}
+      {% for item in circular.deadlines %}
+      <div class="candidate">
+        <div class="date-summary">
+          <div class="toolbar"><strong>{{ item.deadline_date.strftime('%d %b %Y') if item.deadline_date else 'No date' }} · {{ item.deadline_type|replace('_',' ')|title }}</strong>
+            <span class="badge {{ 'good' if item.verification_status=='reviewed' else 'warning' }}">{{ item.verification_status|replace('_',' ')|title }}</span>
+          </div>
+          <p>{{ item.description or item.source_text or 'No description recorded.' }}</p>
+          <small>Extraction confidence · {{ item.confidence }}</small>
+        {% if item.verification_status == 'reviewed' and item.deadline_type == 'submission_deadline' and item.deadline_date %}<small>Counts toward expiration</small>{% endif %}
+        </div>
+        <p role="status"></p>
+        {% if not published %}
+        <details>
+          <summary class="link">{{ icon('edit') }} Edit date</summary>
+          <form method="post" class="stack" action="{{ url_for('admin.update_deadline',circular_id=circular.id,deadline_id=item.id) }}" data-guard>
+            {{ csrf() }}
+            <label>Date<input required type="date" name="deadline_date" value="{{ item.deadline_date.isoformat() if item.deadline_date else '' }}"></label>
+            <label>Date type<select name="deadline_type">
+              {% for kind in ['submission_deadline','event_date','exam_date'] %}<option value="{{ kind }}" {% if item.deadline_type==kind %}selected{% endif %}>{{ kind|replace('_',' ')|title }}</option>{% endfor %}
+            </select></label>
+            <label>Description<input name="description" maxlength="255" value="{{ item.description or item.source_text or '' }}"></label>
+            <button class="button primary" type="submit">Save date</button>
+          </form>
+        </details>
+        {% if item.verification_status != 'rejected' %}
+        <form method="post" action="{{ url_for('admin.manage_dates', circular_id=circular.id) }}">
+          {{ csrf() }}<input type="hidden" name="date_id" value="{{ item.id }}">
+          <button class="link" name="operation" value="reject">Reject date</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% else %}<p>No candidate dates found.</p>{% endfor %}
+      {% if not published %}
+      {% set manage = url_for('admin.manage_dates', circular_id=circular.id) %}
+      <details><summary class="link">{{ icon('plus') }} Add a verified date</summary>
+        <form method="post" class="stack" action="{{ manage }}" data-guard>
+          {{ csrf() }}
+          <label>Date<input required type="date" name="deadline_date"></label>
+          <label>Type<select name="deadline_type"><option value="submission_deadline">Submission deadline</option><option value="event_date">Event date</option><option value="exam_date">Exam date</option></select></label>
+          <label>Description<input name="description" maxlength="255"></label>
+          <button class="button secondary" name="operation" value="add">Add date</button>
+        </form>
+      </details>
+      {% if pending %}
+      <form method="post" action="{{ manage }}" data-heading="Verify all dates?" data-action="Verify dates" data-confirm="Confirm you inspected all non-rejected dates and their classifications against the original.">
+        {{ csrf() }}<button class="button secondary" disabled name="operation" value="verify">Verify all non-rejected dates</button>
+      </form>
+      {% endif %}
+      {% endif %}
+    </section>
+    <section class="panel pad stack" id="distribution">
+      <h2>{{ icon('users') }} Recipients &amp; publication</h2>
+      <p>{{ selected_count }} selected · {{ 'Published recipient lists are locked.' if published else 'Check the saved draft, dates and recipient list before publishing.' }}</p>
+      {% if not published %}<p class="muted" id="requirements">{{ issues|join(' ') }}</p>{% endif %}
+      <div class="actions">
+      {% if circular.publication_status == 'ARCHIVED' %}<p>Withdrawn · Read-only history</p>
+      {% elif published %}
+        <a class="button secondary" href="{{ url_for('admin.upload_circular',revision_of=circular.id) }}">Create revision</a>
+        <form method="post" action="{{ url_for('admin.archive',circular_id=circular.id) }}" data-heading="Archive circular?" data-action="Archive" data-tone="danger" data-confirm="Students will lose access to this circular, its original and all related tasks.">
+          {{ csrf() }}<button class="button danger" disabled>{{ icon('archive') }} Archive circular</button>
+        </form>
+      {% else %}
+        <a class="button secondary" href="{{ url_for('admin.recipients',circular_id=circular.id) }}">Review recipients</a>
+        <form method="post" action="{{ url_for('admin.publish',circular_id=circular.id) }}" data-busy-label="Publishing…"
+              data-heading="Publish circular?" data-action="Approve &amp; publish"
+              data-confirm="{% if circular.revision %}This withdraws the previous notice. {% endif %}Publish ‘{{ circular.title }}’ to {{ selected_count }} selected students? Confirm you have checked the source, summary, eligibility and dates.{% if pending %} {{ pending }} {{ 'date still needs' if pending == 1 else 'dates still need' }} verification.{% endif %}">
+          {{ csrf() }}<button class="button primary" name="approve" value="yes" disabled>Approve &amp; publish {{ icon('send') }}</button>
+        </form>
+      {% endif %}
+      </div>
+    </section>
   </div>
-</section>
+</div>
 {% endif %}
 {% endblock %}

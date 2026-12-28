@@ -1,3 +1,51 @@
-{% extends 'base.html' %}{% block title %}Circular management · SmartCircular{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">CIRCULAR MANAGEMENT</p><h1>Every notice, accounted for.</h1></div><a class="button primary" href="{{ url_for('admin.upload_circular') }}"><i data-lucide="plus"></i>Upload</a></div><form class="filter-row"><input name="q" value="{{ search }}" placeholder="Search titles"><select name="status"><option value="">All statuses</option>{% for value in ['DRAFT','PENDING_REVIEW','PUBLISHED','ARCHIVED'] %}<option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ value|replace('_',' ')|title }}</option>{% endfor %}</select><button class="button secondary">Filter</button></form><section class="panel"><div class="table-wrap"><table><thead><tr><th>Circular</th><th>Processing</th><th>Publication</th><th>Updated</th><th>Actions</th></tr></thead><tbody>{% for circular in page.items %}<tr><td><strong>{{ circular.title }}</strong><small>{{ circular.original_filename }}</small></td><td><span class="badge neutral">{{ circular.processing_status|replace('_',' ') }}</span></td><td><span class="badge {{ circular.publication_status|lower }}">{{ circular.publication_status|replace('_',' ') }}</span></td><td>{{ circular.updated_at.strftime('%d %b %Y') }}</td><td><div class="head-actions"><a class="button text" href="{{ url_for('admin.review_circular', circular_id=circular.id) }}">Open</a><form method="post" action="{{ url_for('admin.delete_circular', circular_id=circular.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button danger" data-confirm="Permanently delete ‘{{ circular.title|e }}’? This also removes related student tasks and cannot be undone.">Delete</button></form></div></td></tr>{% else %}<tr><td colspan="5"><div class="empty compact">No circulars match this search.</div></td></tr>{% endfor %}</tbody></table></div></section>{% if page.pages > 1 %}<nav class="pagination">{% for number in page.iter_pages() %}{% if number %}<a class="{{ 'active' if number == page.page }}" href="{{ url_for('admin.circulars', page=number, q=search, status=status) }}">{{ number }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+{% extends 'base.html' %}
+{% from '_ui.html' import badge, empty %}
+{% block title %}Circulars · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Circulars</h1><p>{{ page.total }} {{ 'result' if page.total == 1 else 'results' }} · Sorted by last update</p></div>
+  <a class="button primary" href="{{ url_for('admin.upload_circular') }}">{{ icon('plus') }} Upload circular</a>
+</div>
+<section class="panel">
+  <form class="pad actions filters">
+    <label class="search">{{ icon('search') }}<input type="search" name="q" value="{{ search }}" aria-label="Search circular titles" placeholder="Search circular titles"></label>
+    <select name="status" aria-label="Publication status">
+      <option value="">All statuses</option>
+      {% for value in ['REVIEW','DRAFT','PENDING_REVIEW','PUBLISHED','ARCHIVED'] %}
+      <option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ 'Needs review' if value=='REVIEW' else value|replace('_',' ')|title }}</option>
+      {% endfor %}
+    </select>
+    <button class="button secondary">Apply filters</button>
+    {% if status or search %}<a href="{{ url_for('admin.circulars') }}">Clear</a>{% endif %}
+  </form>
+  <table class="management">
+    <thead><tr><th>Circular</th><th>Processing</th><th>Publication</th><th>Updated (IST)</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for c in page.items %}
+      {% set review = url_for('admin.review_circular',circular_id=c.id) %}
+      <tr>
+        <td><a href="{{ review }}">{{ c.title }}</a><small>{{ c.original_filename }}</small></td>
+        <td data-label="Processing">{{ badge(c.processing_status) }}</td>
+        <td data-label="Publication">{{ badge(c.publication_status) }}</td>
+        <td data-label="Updated (IST)">{{ (c.updated_at|india_time).strftime('%d %b %Y') }}</td>
+        <td><div class="actions">
+          <a class="link" href="{{ review }}" aria-label="Open {{ c.title }}">Open {{ icon('external') }}</a>
+          <form method="post" action="{{ url_for('admin.delete_circular',circular_id=c.id) }}"
+                data-heading="Delete circular?" data-action="Delete" data-tone="danger"
+                data-confirm="Permanently delete ‘{{ c.title }}’ and all related student tasks? This cannot be undone.">
+            {{ csrf() }}<button disabled class="icon-button danger" title="Delete circular" aria-label="Delete {{ c.title }}">{{ icon('trash') }}</button>
+          </form>
+        </div></td>
+      </tr>
+    {% else %}<tr><td colspan="5">{{ empty('search','No matching circulars','Change the filters or upload a new circular.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if page.pages > 1 %}
+  <nav class="pagination" aria-label="Circular pages">
+    {% for number in page.iter_pages() %}
+    {% if number %}<a {% if number==page.page %}aria-current="page"{% endif %} href="{{ url_for('admin.circulars',page=number,q=search,status=status) }}">{{ number }}</a>{% else %}…{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
 {% endblock %}

@@ -1,11 +1,67 @@
-{% extends 'base.html' %}{% block title %}{{ circular.title }} · SmartCircular{% endblock %}{% block content %}
-<a class="back-link" href="{{ url_for('student.circulars') }}"><i data-lucide="arrow-left"></i> My circulars</a>
-<div class="detail-hero"><div><span class="tag">PUBLISHED {{ circular.published_at.strftime('%d %b %Y') }}</span><h1>{{ circular.title }}</h1><p>{{ circular.generated_summary }}</p></div><a class="button secondary" target="_blank" href="{{ url_for('student.download_original', circular_id=circular.id) }}"><i data-lucide="file-text"></i>Original circular</a></div>
-<div class="assignment-context"><i data-lucide="user-check"></i><div><strong>Published for your student profile</strong><p>This notice has been assigned based on the eligibility details reviewed by the administrator.{% if recipient.match_reason %}<span>Assignment reason: {{ recipient.match_reason }}</span>{% endif %}</p></div></div>
-<div class="detail-grid"><article class="panel main-detail">
-<section><h2>Summary</h2><p>{{ circular.detailed_summary or circular.generated_summary }}</p></section>
-<section><h2>Who is eligible?</h2>{% if circular.eligibility %}<ul class="detail-list">{% if circular.eligibility.branches_csv %}<li><i data-lucide="graduation-cap"></i><span><strong>Branches</strong>{{ circular.eligibility.branches_csv }}</span></li>{% endif %}{% if circular.eligibility.semesters_csv %}<li><i data-lucide="layers"></i><span><strong>Semesters</strong>{{ circular.eligibility.semesters_csv }}</span></li>{% endif %}{% if circular.eligibility.minimum_cgpa is not none %}<li><i data-lucide="award"></i><span><strong>Minimum CGPA</strong>{{ circular.eligibility.minimum_cgpa }}</span></li>{% endif %}{% if circular.eligibility.exclusions %}<li><i data-lucide="circle-x"></i><span><strong>Restrictions</strong>{{ circular.eligibility.exclusions }}</span></li>{% endif %}{% if not circular.eligibility.branches_csv and not circular.eligibility.semesters_csv and circular.eligibility.minimum_cgpa is none and not circular.eligibility.exclusions %}<li class="muted">No eligibility conditions were recorded.</li>{% endif %}</ul>{% else %}<p class="muted">No eligibility details were recorded.</p>{% endif %}</section>
-<section><h2>Documents to prepare</h2><ul class="check-list">{% for item in circular.document_requirements %}<li><i data-lucide="file-check-2"></i><span>{{ item.document_name }}{% if item.description %}<small>{{ item.description }}</small>{% endif %}</span></li>{% else %}<li class="muted">No document requirements were recorded.</li>{% endfor %}</ul></section>
-</article><aside><section class="panel"><h2>Important dates</h2>{% for item in circular.deadlines %}<div class="deadline"><span class="date-box">{{ item.deadline_date.strftime('%d %b') if item.deadline_date else '?' }}</span><div><strong>{{ item.deadline_type|replace('_',' ')|title }}</strong><p>{{ item.description or item.source_text }}</p></div></div>{% else %}<p class="muted">No dates recorded.</p>{% endfor %}</section>
-<section class="panel"><h2>Your action items</h2>{% for task in tasks %}<form method="post" action="{{ url_for('student.toggle_task', task_id=task.id) }}" class="task-toggle"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button aria-label="Toggle task"><i data-lucide="{{ 'check-circle-2' if task.status == 'completed' else 'circle' }}"></i></button><span class="{{ task.status }}">{{ task.task_description }}</span></form>{% else %}<p class="muted">No action items were attached to this circular.</p>{% endfor %}</section></aside></div>
+{% extends 'base.html' %}
+{% from 'student/_progress.html' import progress, task_row %}
+{% block title %}{{ circular.title }} · SmartCircular{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <a class="link" href="{{ back }}">{{ icon('left') }} {{ 'Saved circulars' if request.args.get('view')=='saved' else 'Circular Archive' if notice.expired else 'My circulars' }}</a>
+  <form method="post" class="actions" action="{{ url_for('student.preference', circular_id=circular.id, view=request.args.get('view'), **query) }}">
+    {{ csrf() }}
+    <button class="button secondary" name="choice" value="{{ 'remove' if notice.saved else 'save' }}">{{ 'Remove bookmark' if notice.saved else 'Save circular' }}</button>
+    <button class="button secondary" name="choice" value="unread">Mark unread</button>
+  </form>
+  <a class="button secondary" target="_blank" rel="noopener" href="{{ url_for('student.download_original', circular_id=circular.id) }}">{{ icon('file') }} Original circular {{ icon('external') }}</a>
+</div>
+{% if notice.expired %}
+<div class="notice state-expired">{{ icon('archive') }}<span><strong>Expired</strong> · The final deadline was {{ notice.deadline.strftime('%d %b %Y') }} (IST). Your checklist is read-only.</span></div>
+{% endif %}
+<div class="split reading">
+  <article class="panel">
+    <section>
+      <div class="actions">
+        {% if circular.published_at %}<span class="muted">Published {{ (circular.published_at|india_time).strftime('%d %b %Y') }}</span>{% endif %}
+        {% if notice.deadline and not notice.expired %}<span class="badge blue">{{ icon('calendar') }} Final deadline · {{ notice.deadline.strftime('%d %b %Y') }}</span>{% endif %}
+      </div>
+      <h1>{{ circular.title }}</h1>
+      <h2>Summary</h2><p>{{ circular.generated_summary or 'See the original circular for details.' }}</p>
+      {% if circular.detailed_summary and circular.detailed_summary != circular.generated_summary %}
+        <h2>Details</h2><p>{{ circular.detailed_summary }}</p>
+      {% endif %}
+    </section>
+    <section>
+      <h2>{{ icon('cap') }} Eligibility</h2>
+      {% set e = circular.eligibility %}
+      <dl class="facts">
+      {% if e %}{% for label, value in [('Branches',e.branches_csv), ('Semesters',e.semesters_csv), ('Academic years',e.academic_years_csv), ('Minimum CGPA',e.minimum_cgpa), ('Maximum CGPA',e.maximum_cgpa), ('Restrictions',e.exclusions)] if value is not none and value != '' %}
+        <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+      {% endfor %}{% endif %}
+      </dl>
+      <h2>Why you received this circular</h2>
+      <p class="muted">{{ recipient.match_reason or 'Assigned to your profile by an administrator.' }}</p>
+    </section>
+    <section>
+      <h2>{{ icon('clip') }} Required documents</h2>
+      {% for item in circular.document_requirements %}
+      <p>{{ item.document_name }}{% if item.description %} · {{ item.description }}{% endif %}</p>
+      {% else %}<p>No document requirements were recorded.</p>{% endfor %}
+    </section>
+  </article>
+  <aside class="stack">
+    <section class="panel">
+      <div class="pad"><h2>Your checklist</h2>{{ progress(notice) }}</div>
+      {% for item in notice.tasks %}{{ task_row(item) }}{% endfor %}
+      {% if notice.tasks %}<p class="footnote">Self-reported progress · Actions lock after their due date (IST).</p>{% endif %}
+    </section>
+    <section class="panel">
+      <h2 class="pad">Important dates</h2>
+      {% for item in notice.display_dates %}
+        <div class="date-entry">
+          <strong>{{ item.deadline_type|replace('_',' ')|title }}</strong>
+          {% if item.verification_status != 'reviewed' %}<span class="badge warning">Unverified date</span>{% endif %}
+          <p>{{ item.deadline_date.strftime('%d %b %Y') }}</p>
+          <small>{{ item.description or item.source_text or '' }}</small>
+        </div>
+      {% else %}<p class="footnote">No dates recorded.</p>{% endfor %}
+    </section>
+  </aside>
+</div>
 {% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import empty %}
+{% block title %}Notifications · SmartCircular{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Notifications</h1><p>{{ alert_count }} unread · Assignments, missed actions and deadlines within seven days</p></div>
+{% if alert_count %}<form method="post" action="{{ url_for('student.read_alert') }}">{{ csrf() }}<button class="button secondary" name="target" value="all">Mark all read</button></form>{% endif %}</div>
+<section class="panel">
+{% for item in alerts %}
+<div class="toolbar pad event-line">
+  <div>
+    <span class="badge {{ 'neutral' if item.read else 'bad' if item.status=='missed' else 'blue' }}">{{ item.kind }}</span>
+    <small>{{ item.day.strftime('%d %b %Y') }}</small>
+    <h3><a href="{{ url_for('student.circular_detail',circular_id=item.notice.circular.id) }}">{{ item.title }}</a></h3>
+    {% if item.status %}<a class="link" href="{{ url_for('student.tasks',status=item.status,_anchor=item.task_anchor) }}">{{ item.notice.circular.title }} · {{ item.status|title }} actions</a>{% endif %}
+  </div>
+  {% if not item.read %}<form method="post" action="{{ url_for('student.read_alert') }}">{{ csrf() }}<button class="button secondary" name="target" value="{{ item.uid }}">Mark read</button></form>{% else %}<small>Read</small>{% endif %}
+</div>
+{% else %}{{ empty('bell','No notifications yet') }}{% endfor %}
+</section>
+{% endblock %}

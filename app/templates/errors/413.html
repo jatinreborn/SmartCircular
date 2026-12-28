@@ -1,1 +1,10 @@
-{% extends 'base.html' %}{% block content %}<section class="error-page"><i data-lucide="file-warning"></i><h1>File too large</h1><p>Choose a file within the configured upload size limit.</p><a class="button primary" href="{{ url_for('admin.upload_circular') }}">Try another file</a></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}File too large · SmartCircular{% endblock %}
+{% block content %}
+<section class="panel error">
+  <span class="tile">{{ icon('upload') }}</span>
+  <p class="eyebrow">Error 413</p>
+  <h1>File too large</h1><p>The request exceeds the upload limit of {{ "%g"|format(config.MAX_CONTENT_LENGTH / 1048576) }} MB. Choose a smaller file.</p>
+  <a class="button primary" href="{{ url_for('admin.upload_circular') if admin else home }}">{{ 'Try another file' if admin else 'Return home' }} {{ icon('right') }}</a>
+</section>
+{% endblock %}

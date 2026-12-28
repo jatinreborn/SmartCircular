@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import os
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
+from sqlalchemy import inspect
 
 from config import Config
 from .extensions import csrf, db, login_manager, migrate
@@ -30,6 +31,31 @@ def create_app(config_object: type[Config] = Config) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(student_bp, url_prefix="/student")
+
+    # Inspect lazily so an outdated database never blocks Flask-Migrate commands.
+    schema_ready = False
+
+    @app.before_request
+    def check_schema():
+        nonlocal schema_ready
+        if schema_ready or request.endpoint == "static":
+            return None
+        missing_tables = set(db.metadata.tables) - set(inspect(db.session.connection()).get_table_names())
+        if not missing_tables:
+            schema_ready = True
+            return None
+        message = (
+            "SmartCircular requires a database upgrade. Missing tables: "
+            + ", ".join(sorted(missing_tables))
+            + ".\nStop the server and verify the configured database and a backup first. "
+            "Follow migrations/README.md to rehearse on a restored copy. "
+            "Then run these commands from the project root with the virtual environment active:\n"
+            "python -m flask --app run db upgrade -d migrations/phase3c\n"
+            "python -m flask --app run db current -d migrations/phase3c\n"
+            "Confirm phase3c_01 (head) and restart the server."
+        )
+        return app.response_class(message, status=503, mimetype="text/plain",
+                                  headers={"Cache-Control": "no-store"})
 
     @app.get("/")
     def index():
