@@ -12,10 +12,29 @@ for (const key of ['theme', 'layout']) {
   for (const button of buttons) {
     button.addEventListener('click', () => {
       preferences.set(key, button.dataset[key + 'Choice']);
-      renderChoice();
     });
   }
   renderChoice();
+  document.addEventListener('preferencechange', renderChoice);
+}
+
+if (one('[data-reset]')) {
+  const fields = all('[data-pref]');
+  function syncPreferences() {
+    for (const field of fields) field.value = root.dataset[field.dataset.pref];
+  }
+  syncPreferences();
+  document.addEventListener('preferencechange', syncPreferences);
+  for (const field of fields) field.onchange = () => {
+    preferences.set(field.dataset.pref, field.value);
+    one('#pref-status').textContent = 'Preference applied.';
+  };
+  one('[data-reset]').onclick = () => {
+    for (const [key, value] of Object.entries(defaults)) preferences.set(key, value);
+    // Restore each portal's original layout until a view is explicitly selected.
+    try { localStorage.removeItem('sc-layout'); } catch {}
+    one('#pref-status').textContent = 'Default preferences restored.';
+  };
 }
 
 function setupNavigation(sidebar) {
@@ -30,9 +49,9 @@ function setupNavigation(sidebar) {
     collapse.title = expanded ? 'Collapse sidebar' : 'Expand sidebar';
   }
   updateRail();
+  document.addEventListener('preferencechange', updateRail);
   collapse.onclick = () => {
     preferences.set('rail', root.dataset.rail === 'compact' ? 'open' : 'compact');
-    updateRail();
   };
   function drawer(open, restore = true) {
     root.classList.toggle('drawer', open);

@@ -2,7 +2,7 @@
 {% from '_ui.html' import empty %}
 {% block title %}Students · SmartCircular{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Student records</h1><p>{{ total_students }} student profiles · {{ page.total }} matching your filters</p></div><a class="button primary" href="{{ url_for('admin.import_students') }}">Import synthetic CSV</a></div>
+<div class="page-head"><div><h1>Student records</h1><p>{{ total_students }} student profiles · {{ page.total }} matching your filters</p></div><a class="button primary" href="{{ url_for('admin.import_students') }}">Import students</a></div>
 {% include 'admin/_filters.html' %}
 <section class="panel">
   <div class="panel-head"><h2>Student directory</h2><small>Showing {{ page.items|length }} of {{ page.total }}</small></div>

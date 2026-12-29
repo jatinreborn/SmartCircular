@@ -94,18 +94,33 @@
       </form>
     </section>
     <section class="panel pad stack" id="dates">
-      <h2>{{ icon('calendar') }} Important dates</h2>
+      {% set manage = url_for('admin.manage_dates', circular_id=circular.id) %}
+      <div class="toolbar">
+        <h2>{{ icon('calendar') }} Important dates</h2>
+        {% if not published and pending %}
+        <form method="post" action="{{ manage }}" data-heading="Verify all dates?" data-action="Verify dates" data-confirm="Confirm you inspected all non-rejected dates and their classifications against the original.">
+          {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="button secondary" disabled name="operation" value="verify">Verify all dates</button>
+        </form>
+        {% endif %}
+      </div>
       {% if not published and circular.deadlines %}
-      <p>{{ pending }} date{{ 's' if pending != 1 }} awaiting verification. Use Edit date and Save date to verify one date. Saving the main draft leaves dates unchanged. Only submissions and checklist due dates affect expiration.</p>
+      {% set verified = circular.deadlines|selectattr('verification_status','equalto','reviewed')|list|length %}
+      <p id="date-progress" role="status">{{ verified }} of {{ verified + pending }} verified · {{ circular.deadlines|length - verified - pending }} rejected · {{ pending }} date{{ 's' if pending != 1 }} awaiting verification.
+        {% if pending %}Verify or reject each outstanding date before publication. Edit unclassified or invalid dates first.{% endif %}
+        Only submission deadlines and checklist due dates affect expiration. Issue dates are informational.</p>
       {% endif %}
       {% for item in circular.deadlines %}
+      {% set kind = item.deadline_type if published else review_type(item) %}
       <div class="candidate">
         <div class="date-summary">
-          <div class="toolbar"><strong>{{ item.deadline_date.strftime('%d %b %Y') if item.deadline_date else 'No date' }} · {{ item.deadline_type|replace('_',' ')|title }}</strong>
+          <div class="toolbar"><strong>{{ item.deadline_date.strftime('%d %b %Y') if item.deadline_date else 'No date' }} · {{ kind|replace('_',' ')|title }}</strong>
             <span class="badge {{ 'good' if item.verification_status=='reviewed' else 'warning' }}">{{ item.verification_status|replace('_',' ')|title }}</span>
+            {% if not published and item.deadline_date and kind in date_types and item.verification_status not in ['reviewed','rejected'] %}
+            <button class="button secondary" type="submit" form="date-{{ item.id }}">{{ icon('done') }} Verify</button>
+            {% endif %}
           </div>
           <p>{{ item.description or item.source_text or 'No description recorded.' }}</p>
-          {% if item.deadline_type=='uncertain' %}<p class="notice warning">Check this date against the source. Correct and classify it or reject it before bulk verification.</p>{% endif %}
+          {% if item.verification_status != 'rejected' and (kind not in date_types or not item.deadline_date) %}<p class="notice warning">Use Edit date to correct and classify this date, or reject it before bulk verification.</p>{% endif %}
           <small>Extraction confidence · {{ item.confidence }}</small>
         {% if item.verification_status == 'reviewed' and item.deadline_type == 'submission_deadline' and item.deadline_date %}<small>Counts toward expiration</small>{% endif %}
         </div>
@@ -113,14 +128,14 @@
         {% if not published %}
         <details>
           <summary class="link">{{ icon('edit') }} Edit date</summary>
-          <form method="post" class="stack" action="{{ url_for('admin.update_deadline',circular_id=circular.id,deadline_id=item.id) }}" data-guard>
+          <form id="date-{{ item.id }}" method="post" class="stack" action="{{ url_for('admin.update_deadline',circular_id=circular.id,deadline_id=item.id) }}" data-guard>
             {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
             <label>Date<input required type="date" name="deadline_date" value="{{ item.deadline_date.isoformat() if item.deadline_date else '' }}"></label>
             <label>Date type<select name="deadline_type" required>
-              {% if item.deadline_type=='uncertain' %}<option value="" selected disabled>Choose a classification</option>{% endif %}
-              {% for kind in ['submission_deadline','event_date','exam_date'] %}<option value="{{ kind }}" {% if item.deadline_type==kind %}selected{% endif %}>{{ kind|replace('_',' ')|title }}</option>{% endfor %}
+              {% if kind not in date_types %}<option value="" selected disabled>Choose a classification</option>{% endif %}
+              {% for option in date_types %}<option value="{{ option }}" {% if kind==option %}selected{% endif %}>{{ option|replace('_',' ')|title }}</option>{% endfor %}
             </select></label>
-            <label>Description<input name="description" maxlength="255" value="{{ item.description or item.source_text or '' }}"></label>
+            <label>Description<input name="description" maxlength="255" value="{{ item.description or '' }}" placeholder="Use source text"></label>
             <button class="button primary" type="submit">Save date</button>
           </form>
         </details>
@@ -134,27 +149,21 @@
       </div>
       {% else %}<p>No candidate dates found.</p>{% endfor %}
       {% if not published %}
-      {% set manage = url_for('admin.manage_dates', circular_id=circular.id) %}
       <details><summary class="link">{{ icon('plus') }} Add a verified date</summary>
         <form method="post" class="stack" action="{{ manage }}" data-guard>
           {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}">
           <label>Date<input required type="date" name="deadline_date"></label>
-          <label>Type<select name="deadline_type"><option value="submission_deadline">Submission deadline</option><option value="event_date">Event date</option><option value="exam_date">Exam date</option></select></label>
+          <label>Type<select name="deadline_type">{% for option in date_types %}<option value="{{ option }}">{{ option|replace('_',' ')|title }}</option>{% endfor %}</select></label>
           <label>Description<input name="description" maxlength="255"></label>
           <button class="button secondary" name="operation" value="add">Add date</button>
         </form>
       </details>
-      {% if pending %}
-      <form method="post" action="{{ manage }}" data-heading="Verify all dates?" data-action="Verify dates" data-confirm="Confirm you inspected all non-rejected dates and their classifications against the original.">
-        {{ csrf() }}<input type="hidden" name="draft_version" value="{{ g.draft_version }}"><button class="button secondary" disabled name="operation" value="verify">Verify all non-rejected dates</button>
-      </form>
-      {% endif %}
       {% endif %}
     </section>
     <section class="panel pad stack" id="distribution">
       <h2>{{ icon('users') }} Recipients &amp; publication</h2>
       <p>{{ selected_count }} selected · {{ 'Published recipient lists are locked.' if published else 'Check the saved draft, dates and recipient list before publishing.' }}</p>
-      {% if not published %}<p class="muted" id="requirements">{{ issues|join(' ') }}</p>{% endif %}
+      {% if not published %}<p class="muted" id="requirements" role="status">{{ 'Publication blocked. ' ~ issues|join(' ') if issues else 'Ready for administrator approval.' }}</p>{% endif %}
       <div class="actions">
       {% if circular.publication_status == 'ARCHIVED' %}<p>Withdrawn · Read-only history</p>
       {% elif published %}

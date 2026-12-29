@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 
 from ..models import CircularEligibility, StudentProfile
+from .academic import SEM_WARNING
 
 
 # Versioned restrictions coexist with legacy free-text exclusions in the existing Text column.
@@ -13,7 +14,21 @@ PREFIX = "rules-v1:"
 def rules_for(criteria):
     raw = criteria.exclusions if criteria else None
     if raw and raw.startswith(PREFIX):
-        return json.loads(raw[len(PREFIX):])
+        rules = json.loads(raw[len(PREFIX):])
+        # Older extractions cached a blocking warning even for marks-card references.
+        # Recover only when the source now parses cleanly with the same saved limits.
+        if (rules.get("warnings") == [SEM_WARNING] and criteria.source_text
+                and criteria.verification_status == "needs_review"):
+            from .information_extractor import extract_candidates
+            fresh = extract_candidates(criteria.source_text)
+            if (fresh.eligibility_state == "restricted" and fresh.semesters
+                    and ",".join(map(str, fresh.semesters)) == criteria.semesters_csv
+                    and set(fresh.branches) == set(filter(None, (criteria.branches_csv or "").split(",")))
+                    and (fresh.minimum_cgpa, fresh.maximum_cgpa) == (criteria.minimum_cgpa, criteria.maximum_cgpa)
+                    and fresh.excluded_semesters == rules["excluded_semesters"]
+                    and fresh.excluded_branches == rules["excluded_branches"]):
+                rules.update(state="restricted", warnings=[])
+        return rules
     # Legacy drafts have no explicit all-students flag. A blank rule is ambiguous.
     restricted = criteria and (criteria.branches_csv or criteria.semesters_csv
         or criteria.minimum_cgpa is not None or criteria.maximum_cgpa is not None)

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% block title %}SmartCircular{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
-  <script src="{{ url_for('static', filename='js/preferences.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/preferences.js') }}" data-default-layout="{{ 'list' if current_user.is_authenticated and current_user.is_admin else 'cards' }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% if current_user.is_authenticated %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ ('admin' if current_user.is_admin else 'student') ~ '.css') }}">

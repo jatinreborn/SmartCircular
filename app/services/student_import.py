@@ -36,7 +36,7 @@ def validate(source):
         email, usn, branch = email.lower(), usn.upper(), branch.upper()
         issues = []
         if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]{0,63}@example\.invalid", email):
-            issues.append("use a synthetic @example.invalid address")
+            issues.append("use a fictional @example.invalid address")
         if not re.fullmatch(r"[A-Z0-9_-]{1,40}", usn):
             issues.append("invalid USN")
         if not name or len(name)>160 or not name.isprintable():

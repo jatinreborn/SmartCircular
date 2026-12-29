@@ -125,7 +125,7 @@ function setupReview() {
   for (const form of all('.candidate details form')) {
     form.onsubmit = async event => {
       event.preventDefault();
-      if (form.hasAttribute('aria-busy')) return;
+      if (one('.candidate [aria-busy]')) return;
       form.setAttribute('aria-busy', 'true');
       const submitted = new FormData(form);
       const sentValues = snapshot(form);
@@ -149,7 +149,7 @@ function setupReview() {
         candidate.querySelector('.date-summary').replaceWith(saved.closest('.candidate').querySelector('.date-summary'));
         one('#requirements').textContent = page.querySelector('#requirements').textContent;
         one('a[href="#dates"]').textContent = page.querySelector('a[href="#dates"]').textContent;
-        one('#dates>p').textContent = page.querySelector('#dates>p').textContent;
+        one('#date-progress').textContent = page.querySelector('#date-progress').textContent;
         one('#distribution [data-confirm]').dataset.confirm = page.querySelector('#distribution [data-confirm]').dataset.confirm;
         if (!page.querySelector('#dates [value="verify"]')) {
           one('#dates [value="verify"]')?.closest('form').remove();

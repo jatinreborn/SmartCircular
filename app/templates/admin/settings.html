@@ -1,9 +1,25 @@
 {% extends 'base.html' %}
 {% block title %}Settings · SmartCircular{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Settings</h1><p>To change runtime settings, edit the local configuration and restart the application.</p></div></div>
+<div class="page-head"><div><h1>Settings</h1><p>Display preferences apply to this browser and save automatically.</p></div></div>
+<div class="stack">
 <section class="panel settings">
-  <h2 class="pad">Configuration</h2>
+  <div class="panel-head"><h2>Preferences</h2><button class="button secondary" type="button" data-reset>Reset preferences</button></div>
+  {% for key, label, options in [
+    ('theme','Theme', [('system','System'),('light','Light'),('dark','Dark')]),
+    ('motion','Reduced motion', [('system','Follow system'),('reduce','Always reduce')]),
+    ('layout','Default circular view', [('cards','Cards'),('list','List')]),
+    ('records','Records per page', [('default','Default (12 circulars, 25 students)'),('10','10'),('25','25'),('50','50'),('100','100')]),
+    ('rail','Desktop sidebar', [('open','Expanded'),('compact','Compact')])
+  ] %}
+  <label class="record">{{ label }}<select data-pref="{{ key }}">
+    {% for value, text in options %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+  </select></label>
+  {% endfor %}
+  <p class="pad" role="status" id="pref-status"></p>
+</section>
+<section class="panel settings">
+  <h2 class="pad">System configuration</h2>
   {% for glyph, label, description, status, tone in [
     ('spark','AI provider',provider|upper ~ ' · ' ~ model,'Mock mode' if not ai_enabled else 'Live configured' if api_key_configured else 'Missing key','good' if ai_enabled and api_key_configured else 'warning'),
     ('lock','Provider API key','Key values are kept private.','Configured' if api_key_configured else 'Not configured','neutral'),
@@ -13,4 +29,5 @@
   <div class="record"><span class="tile">{{ icon(glyph) }}</span><div><h3>{{ label }}</h3><p>{{ description }}</p></div><span class="badge {{ tone }}">{{ status }}</span></div>
   {% endfor %}
 </section>
+</div>
 {% endblock %}

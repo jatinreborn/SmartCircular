@@ -4,6 +4,8 @@ All notable implementation changes should be recorded here.
 
 ## Unreleased
 
+- Fixed OCR semester matching and reference-header dates, added individual date verification, browser preferences and clearer student import labels.
+
 ### Phase 3D — Extraction accuracy and review reliability
 - Classified each date from nearby evidence. Added Indian and ISO formats, explicit examination dates and administrator resolution of invalid or uncertain dates.
 - Added list, range and Roman semester parsing, branch aliases and exclusions, inclusive and strict CGPA limits, and warnings for unsupported eligibility. Missing or unsupported rules pause automatic suggestions.

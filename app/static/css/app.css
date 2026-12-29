@@ -349,6 +349,9 @@ footer { padding:20px 0; justify-content:space-between; border-top:1px solid var
   .panel-head h2 { font-size:16px }
   .search { max-width:none }
 }
+[data-motion=reduce],[data-motion=reduce] *,[data-motion=reduce] *::before,[data-motion=reduce] *::after {
+  transition:none!important; animation:none!important; scroll-behavior:auto!important
+}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important }
 }

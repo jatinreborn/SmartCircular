@@ -78,6 +78,85 @@ def test_semesters(text, expected):
     assert extract_candidates(text).semesters == expected
 
 
+@pytest.mark.parametrize("condition", [
+    "Eligible semesters: 5, 6 and 7", "Sem.\nV / VI / VII", "fifth through seventh semesters",
+    "5 th, 6 th & 7 th sem esters", "Semester(s): V, V I and V I I", "Semesters are V to VII",
+])
+def test_ocr_semesters_and_supporting_documents(condition):
+    from app.services.matching import candidate_eligibility
+    result = extract_candidates(
+        f"Eligible branches: CSE, AIDS and AIML. {condition}. Minimum CGPA: 7.00. "
+        "Maximum CGPA: 9.50. Latest available semester marks card. Attach 3rd semester transcript.")
+    assert result.semesters == [5, 6, 7] and result.eligibility_state == "restricted"
+    profiles = [StudentProfile(branch=b, semester=s, cgpa=g) for b, s, g in [
+        ("CSE", 5, 7), ("AIDS", 6, 8), ("AIML", 7, 9.5), ("ECE", 5, 8),
+        ("CSE", 4, 8), ("CSE", 5, 6.9), ("CSE", 5, 9.6), ("CSE", 5, None)]]
+    assert [m.eligible for m in suggest_recipients(candidate_eligibility(result), profiles)] == [True]*3 + [False]*5
+
+
+def test_semester_warning_recovery_and_correction(staff):
+    from app.services.matching import rules_for, store_rules
+    c = upload(staff, "CSE semesters 5 and 6. Excluding semester 7. Attach latest semester marks card.")
+    rules = rules_for(c.eligibility)
+    rules.update(state="unsupported", warnings=["Unrecognized semester condition."])
+    store_rules(c.eligibility, rules)
+    db.session.commit()
+    assert "1 eligible suggestions" in staff.get(BASE+"/recipients").text
+    assert "data-select-suggested disabled" in staff.get(BASE+"/recipients?branch=ECE").text
+    submit(staff, "/review", dict(REVIEW, semesters="6"))
+    assert "0 eligible suggestions" in staff.get(BASE+"/recipients").text
+    assert rules_for(c.eligibility)["excluded_semesters"] == [7]
+
+
+def test_unsolved_semester_requires_correction(staff):
+    c = upload(staff, "CSE students. Eligible semester: unclear. Excluding ECE.")
+    assert "Manual selection required" in staff.get(BASE+"/recipients").text
+    submit(staff, "/review", dict(REVIEW, semesters="5"))
+    assert "1 eligible suggestions" in staff.get(BASE+"/recipients").text
+    assert suggest_recipients(c.eligibility, [StudentProfile(branch="ECE", semester=5)])[0].reason.startswith("Branch or semester explicitly excluded")
+
+
+def test_header_and_verification_workflow(staff):
+    from app.services.student_progress import classify
+    c = upload(staff, "Ref: SMVITM/DEMO/SG/2027/014 Date: 08 January 2027\n"
+               "Eligible CSE semester 5 students. Provisional: 12 January 2027.")
+    header, unknown = c.deadlines
+    assert header.deadline_type == "issue_date" and unknown.deadline_type == "uncertain"
+    header.deadline_type = "uncertain"  # Existing OCR draft
+    db.session.commit()
+    page = staff.get(BASE+"/review").text
+    assert 'value="issue_date" selected' in page and 'form="date-' in page
+    assert page.index("Verify all dates") < page.index("Edit date</summary>")
+    submit(staff, "/review", dict(REVIEW, semesters="5"))
+    submit(staff, "/recipients", {"student_ids":"1"})
+    submit(staff, "/dates", {"operation":"verify"})
+    submit(staff, "/publish", {"approve":"yes"})
+    assert not c.published_at
+    submit(staff, f"/deadlines/{unknown.id}", {"deadline_type":"event_date", "deadline_date":"2027-01-12"})
+    submit(staff, "/dates", {"operation":"verify"})
+    assert header.deadline_type == "issue_date" and header.verification_status == "reviewed"
+    submit(staff, "/publish", {"approve":"yes"})
+    assert c.published_at and not classify(c, c.recipients[0], [], date(2027,2,1)).expired
+
+
+def test_directory_preferences_and_import_controls(staff):
+    settings = staff.get("/admin/settings").text
+    for key in ("theme", "records", "motion", "layout", "rail"):
+        assert f'data-pref="{key}"' in settings
+    for i in range(10):
+        user = User(email=f"sample{i}@example.invalid", role="student", password_hash="unused")
+        db.session.add(StudentProfile(user=user, branch="ECE", full_name="Sample", semester=4,
+                                      usn=f"DEMO{i}", academic_year="2027"))
+    db.session.commit()
+    staff.set_cookie("sc-records", "10")
+    html = staff.get("/admin/students").text
+    assert "Showing 10 of 12" in html and "Import students" in html
+    staff.set_cookie("sc-records", "999999")
+    assert "Showing 12 of 12" in staff.get("/admin/students").text
+    html = staff.get("/admin/students/import").text
+    assert "Upload CSV" in html and "Preview records" in html and "Demonstration data only" in html
+
+
 @pytest.mark.parametrize("text", [
     "Final-year students only", "No active backlogs", "CGPA between 8 and 6", "CGPA > 10",
     "CGPA <= -1", "CGPA 7.5%", "Minimum marks 7.5", "Attendance 75%", "Only XYZ students",
@@ -229,7 +308,8 @@ def test_source_to_ist_calendar_and_notifications(staff, monkeypatch):
     c = upload(staff, "Circular dated 01/12/2026. CSE students. Registration closes 28 Dec 2026. "
                "Last date: 31 Dec 2026. Exam date: 02 January 2027. Event date: 02 January 2027. "
                "Interview scheduled for 03 January 2027. Provisional: 29 February 2027.")
-    assert len(c.deadlines) == 6
+    assert len(c.deadlines) == 7
+    assert sum(d.deadline_type == "issue_date" for d in c.deadlines) == 1
     invalid = next(d for d in c.deadlines if d.deadline_date is None)
     assert invalid.deadline_type == "uncertain" and "29 February" in invalid.source_text
     submit(staff, "/dates", {"operation":"verify"})

@@ -22,12 +22,17 @@ from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
 from ..services.circular_service import (DRAFTS, SELECTED, archive_circular, audit, draft_version,
                                         edit_actions, publication_issues, publish_circular)
 from ..services.document_processor import DocumentProcessingError, extract_document
-from ..services.information_extractor import extract_candidates
-from ..services.academic import valid_range
+from ..services.information_extractor import extract_candidates, review_type
+from ..services.academic import SEM_WARNING, valid_range
 from ..services.matching import (candidate_eligibility, criteria_key, rules_for,
                                  store_rules, suggest_recipients)
 
 admin_bp = Blueprint("admin", __name__)
+
+
+def _page_size(default):
+    size = request.cookies.get("sc-records")
+    return int(size) if size in {"10", "25", "50", "100"} else default
 
 
 def _notice_list():
@@ -95,7 +100,7 @@ def circulars():
     elif status:
         query = query.filter_by(publication_status=status)
     page = query.order_by(desc(Circular.updated_at)).paginate(
-        page=request.args.get("page", 1, type=int), per_page=12, error_out=False, count=False)
+        page=request.args.get("page", 1, type=int), per_page=_page_size(12), error_out=False, count=False)
     page.total = query.with_entities(func.count(Circular.id)).scalar()
     return render_template("admin/circulars.html", page=page, search=search, status=status)
 
@@ -198,7 +203,13 @@ def review_circular(circular_id: int):
         rules = rules_for(criteria)
         db.session.add(criteria)
         criteria.branches_csv = ",".join(request.form.getlist("branches"))
-        criteria.semesters_csv = ",".join(request.form.getlist("semesters"))
+        semesters = request.form.getlist("semesters")
+        if any(len(s) != 1 or s not in "12345678" for s in semesters):
+            abort(400)
+        if (semesters and rules.get("warnings") == [SEM_WARNING]
+                and set(semesters) != set((criteria.semesters_csv or "").split(","))):
+            rules.update(state="restricted", warnings=[])
+        criteria.semesters_csv = ",".join(semesters)
         minimum_cgpa = _number_or_none(request.form.get("minimum_cgpa", "")) if request.form.get("min_cgpa_enabled") == "yes" else None
         maximum_cgpa = _number_or_none(request.form.get("maximum_cgpa", "")) if request.form.get("max_cgpa_enabled") == "yes" else None
         if any(request.form.get(key + "_cgpa_enabled") == "yes" and
@@ -247,7 +258,7 @@ def review_circular(circular_id: int):
         flash("Review draft saved. Publication still requires explicit confirmation.", "success")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
     branch_options = [row[0] for row in db.session.query(StudentProfile.branch).distinct().order_by(StudentProfile.branch).all()]
-    semester_options = [row[0] for row in db.session.query(StudentProfile.semester).distinct().order_by(StudentProfile.semester).all()]
+    semester_options = list(range(1, 9))
     if circular.eligibility:
         # Preserve reviewed criteria even when no current profile matches them.
         for value in (circular.eligibility.branches_csv or "").split(","):
@@ -261,10 +272,11 @@ def review_circular(circular_id: int):
                            partial_analysis=(len(circular.extracted_text or "") > SOURCE_LIMIT
                                              and circular.ai_mode in {"gemini", "groq"}),
                            selected_count=selected_count, issues=publication_issues(circular),
+                           date_types=DATE_TYPES, review_type=review_type,
                            branch_options=branch_options, semester_options=semester_options)
 
 
-DATE_TYPES = {"submission_deadline", "event_date", "exam_date"}
+DATE_TYPES = ("submission_deadline", "event_date", "exam_date", "issue_date")
 
 
 @admin_bp.post("/circulars/<int:circular_id>/dates")
@@ -284,10 +296,11 @@ def manage_dates(circular_id):
             description=request.form.get("description", "").strip()[:255], verification_status="reviewed"))
     elif operation == "verify":
         candidates = [d for d in circular.deadlines if d.verification_status != "rejected"]
-        if any(not d.deadline_date or d.deadline_type not in DATE_TYPES for d in candidates):
+        if any(not d.deadline_date or review_type(d) not in DATE_TYPES for d in candidates):
             flash("Correct or reject invalid dates before verifying all.", "danger")
             return redirect(url_for("admin.review_circular", circular_id=circular_id, _anchor="dates"))
         for d in candidates:
+            d.deadline_type = review_type(d)
             d.verification_status = "reviewed"
     elif operation == "reject":
         item = CircularDeadline.query.filter_by(circular_id=circular_id,
@@ -507,7 +520,7 @@ def download_original(circular_id: int):
 def students():
     query, filters = _filtered_students(StudentProfile.query)
     page = query.options(joinedload(StudentProfile.user)).order_by(StudentProfile.branch, StudentProfile.semester, StudentProfile.full_name).paginate(
-        page=request.args.get("page", 1, type=int), per_page=25, error_out=False
+        page=request.args.get("page", 1, type=int), per_page=_page_size(25), error_out=False
     )
     return render_template(
         "admin/students.html", page=page, students=page.items,
@@ -572,8 +585,6 @@ def _store_candidates(circular: Circular, candidates) -> None:
     circular.eligibility = candidate_eligibility(candidates)
     # Preserve ambiguous/invalid dates for correction or rejection, never bulk verify them.
     for item in candidates.dates:
-        if item.kind == "issue_date":
-            continue
         db.session.add(CircularDeadline(circular=circular, deadline_type=item.kind, deadline_date=item.value, source_text=item.source_text, confidence=item.confidence))
     for name, source in candidates.documents:
         db.session.add(CircularDocumentRequirement(circular=circular, document_name=name, source_text=source))
@@ -620,7 +631,7 @@ def import_students():
 
     if request.method == "GET" and request.args.get("template"):
         return Response(TEMPLATE, mimetype="text/csv",
-                        headers={"Content-Disposition":"attachment; filename=synthetic.csv"})
+                        headers={"Content-Disposition":"attachment; filename=student-template.csv"})
     rows, errors, token = [], [], None
     if request.method == "POST":
         confirm = request.form.get("step") == "confirm"
@@ -644,7 +655,7 @@ def import_students():
                     db.session.add(StudentProfile(user=user, **row))
                 audit(current_user.id, "synthetic_import", "students", None, f"{len(rows)} profiles")
                 db.session.commit()
-                flash(f"Imported {len(rows)} synthetic students.", "success")
+                flash(f"Student records imported successfully · {len(rows)}", "success")
                 return redirect(url_for("admin.students"))
         except (BadData, UnicodeError, csv.Error):
             errors = ["Invalid CSV or expired preview. Upload the UTF-8 template again."]

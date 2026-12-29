@@ -12,11 +12,31 @@ BRANCHES = {
     "CIVIL": r"civil(?: engineering)?",
 }
 ROMAN = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
-NUMBER = r"(?:\d{1,2}(?:st|nd|rd|th)?|VIII|VII|VI|IV|V|III|II|I)"
-SEP = r"(?:,\s*(?:and\s+)?|and\s+|&\s*|to\s+|[-–—]\s*)"
+ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
+NUMBER = rf"(?:\d{{1,2}}(?:\s*(?:st|nd|rd|th)\b)?|VIII|VII|VI|IV|V|III|II|I|{'|'.join(ORDINALS)})"
+SEP = r"(?:,\s*(?:(?:and|or)\s+)?|(?:and|or|to|through)\s+|[&/–—-]\s*)"
 SERIES = rf"{NUMBER}\b(?:\s*{SEP}{NUMBER}\b){{0,7}}"
-SEM = r"sem(?:ester)?s?\.?"
-SEMESTERS = re.compile(rf"\b{SEM}\s*[:\-]?\s*({SERIES})|\b({SERIES})\s+{SEM}(?!\w)", re.I)
+SEM = r"sem(?:\s*ester)?(?:s|\(s\))?\.?"
+SEMESTERS = re.compile(
+    rf"\b{SEM}\s*(?:(?:no|nos|are|is)\.?\s*)?[:–—-]?\s*({SERIES})"
+    rf"|\b({SERIES})[\s–—-]+{SEM}(?!\w)", re.I)
+SEM_WARNING = "Unrecognized semester condition."
+
+
+def _semester_context(clause):
+    # OCR can separate letters within a numeral or the suffix of an ordinal.
+    clause = re.sub(r"\b[IV](?:\s+[IV]){1,3}\b",
+                    lambda m: m.group().replace(" ", ""), clause)
+    clause = re.sub(r"\b([IV]{1,4})\s*(?:st|nd|rd|th)\b", r"\1", clause)
+    clause = re.sub(r"\bsem(?:ester)?\s+nos?\.\s*", "semester ", clause, flags=re.I)
+    # Document references describe evidence, not the applicant's current semester.
+    clause = re.sub(
+        rf"\b(?:{SERIES}\s+)?{SEM}[\s-]+(?:marks?[\s-]*(?:cards?|sheets?)|transcripts?|grade\s*cards?|results?)\b",
+        "academic document", clause, flags=re.I)
+    clause = re.sub(r"\b(?:all|any)\s+semesters?\b", "all levels", clause, flags=re.I)
+    return re.sub(r"\bsem\.\s+(?=\d|[iv]+\b)", "sem ", clause, flags=re.I)
+
+
 EXCLUDE = re.compile(r"\b(?:except|excluding|other than|not open to|not applicable to)\b", re.I)
 NEGATIVE = re.compile(r"\b(?:not eligible|ineligible|shall not apply)\b", re.I)
 
@@ -91,11 +111,14 @@ def _semesters(series, warn):
     previous = 0
     for match in re.finditer(rf"\b{NUMBER}\b", series, re.I):
         token = match.group().upper()
-        number = ROMAN.index(token) + 1 if token in ROMAN else int(re.match(r"\d+", token).group())
+        if token.lower() in ORDINALS:
+            number = ORDINALS.index(token.lower()) + 1
+        else:
+            number = ROMAN.index(token) + 1 if token in ROMAN else int(re.match(r"\d+", token).group())
         if not 1 <= number <= 8:
             warn("Semester outside the supported 1–8 range.")
             return []
-        if values and re.search(r"to|[-–—]", series[previous:match.start()], re.I):
+        if values and re.search(r"to|through|[-–—]", series[previous:match.start()], re.I):
             if number < values[-1]:
                 warn("Descending semester range.")
                 return []
@@ -113,7 +136,7 @@ def academic_rules(text, result):
             result.warnings.append(reason)
 
     _grades(text, result, warn)
-    for clause in re.split(r"(?<=[.!?;])\s+", text):
+    for clause in re.split(r"(?<=[.!?;])\s+", _semester_context(text)):
         if re.search(r"\b(?:backlogs?|(?:first|second|third|fourth|final)[- ]year|arrears?|"
                      r"attendance|marks(?!\s+card)|percentage|section [A-Z])\b", clause, re.I):
             warn("Additional academic condition requires manual selection.")
@@ -143,11 +166,11 @@ def academic_rules(text, result):
             target.extend(_semesters(series, warn))
         if (negative or exclusion) and not exclusion_found:
             warn("Unresolved exclusion. Check the source before choosing recipients.")
-        if re.search(r"\bsem(?:ester)?s?\b", clause, re.I) and not SEMESTERS.search(clause):
-            warn("Unrecognized semester condition.")
+        if re.search(rf"\b{SEM}\b", SEMESTERS.sub(" ", clause), re.I):
+            warn(SEM_WARNING)
         if re.search(r"\b(?:only|eligible|branches|branch|department|except|excluding)\b", clause, re.I):
             for code in re.findall(r"\b[A-Z]{2,6}\b", clause):
-                if code not in {*BRANCHES, "AI", "ML", "DS", "GPA", "CGPA", "SEM", "ALL", "ONLY", "AND", "OF", "FOR", "THE", "FROM", "EXCEPT", *ROMAN}:
+                if code not in {*BRANCHES, "AI", "ML", "DS", "GPA", "CGPA", "SEM", "SEMS", "ALL", "ONLY", "AND", "OR", "TO", "OF", "FOR", "THE", "FROM", "EXCEPT", *ROMAN}:
                     warn("Check unrecognized department or condition: " + code)
     result.semesters = sorted(set(result.semesters))
     result.excluded_semesters = sorted(set(result.excluded_semesters))

@@ -214,7 +214,8 @@ def test_synthetic_import(client, draft):
     def preview(data):
         return client.post(url, data={"document":(BytesIO(data),"students.csv")}).data
     invalid = preview(csv + csv.splitlines()[1])
-    assert b"Row 3" in invalid and b"duplicate" in invalid and b"Confirm synthetic" not in invalid
+    assert b"Row 3" in invalid and b"duplicate" in invalid and b"Confirm import" not in invalid
+    assert b"Confirm import" in preview(csv)
     assert b"Row 2" in preview(csv.replace(b"example.invalid",b"someone.edu"))
     token = re.search(b'name="preview" value="([^"]+)"', preview(csv))[1].decode()
     payload = {"step":"confirm","preview":token,"password":""}

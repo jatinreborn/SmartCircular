@@ -146,6 +146,11 @@ def _text_units(text: str) -> list[str]:
     return units
 
 
+def reference_header(prefix: str) -> bool:
+    return bool(re.search(r"\bref(?:erence)?\.?\s*(?:no\.?)?\s*[:#-]?\s*[\w./-]+\s+date\s*[:–-]\s*$",
+                          prefix, re.I))
+
+
 def _extract_dates(text: str) -> list[CandidateDate]:
     results = []
     start = 0
@@ -157,7 +162,9 @@ def _extract_dates(text: str) -> list[CandidateDate]:
         context = re.split(r"[;!?]|\.(?=\s)", prefix)[-1].strip()
         labels = list(DATE_LABEL.finditer(context))
         kind = "uncertain"
-        if labels:
+        if reference_header(prefix):
+            kind = "issue_date"
+        elif labels:
             kind = labels[-1].lastgroup
         elif re.fullmatch(r"date\s*[:\-]?", context, re.I) or re.search(r"\n\s*date\s*:", context, re.I):
             kind = "issue_date"
@@ -169,6 +176,17 @@ def _extract_dates(text: str) -> list[CandidateDate]:
         results.append(CandidateDate(day, kind, evidence, "low" if kind == "uncertain" else "high"))
         start = match.end()
     return results
+
+
+def review_type(item):
+    """Show a corrected proposal for previously unclassified reference headers."""
+    if (item.deadline_type == "uncertain" and item.verification_status == "needs_review"
+            and item.deadline_date and item.source_text):
+        match = DATE_PATTERN.search(item.source_text)
+        if (match and reference_header(item.source_text[:match.start()])
+                and _parse_date(match.group()) == item.deadline_date):
+            return "issue_date"
+    return item.deadline_type
 
 
 def _parse_date(value: str) -> date | None:

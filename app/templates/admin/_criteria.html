@@ -2,7 +2,7 @@
 <h2 id="criteria">{{ icon('cap') }} Eligibility</h2>
 <p>Eligibility · {{ rules.state|title }}</p>
 {% if rules.state in ['missing','unsupported'] %}
-<div class="notice warning"><span>Automatic suggestions paused. Check the source and select recipients manually.
+<div class="notice warning"><span>Automatic suggestions paused. {% if rules.warnings == ['Unrecognized semester condition.'] %}Correct the semester selection and save the draft to recalculate matches.{% else %}Check the source and select recipients manually.{% endif %}
   {{ rules.warnings|join(' ') }}</span></div>
 {% endif %}
 {% if rules.excluded_branches or rules.excluded_semesters %}

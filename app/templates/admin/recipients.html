@@ -23,8 +23,11 @@
   {% endfor %}
   <div class="panel-head">
     <div><h2>{{ suggestions|length }} profiles in view</h2><p>{{ eligible_count }} eligible suggestions · Selections outside this view are preserved.</p></div>
-    <button class="button secondary" type="button" data-select-suggested>{{ icon('tasks') }} Select suggested</button>
+    <button class="button secondary" type="button" data-select-suggested {% if not eligible_count %}disabled aria-describedby="no-suggestions"{% endif %}>{{ icon('tasks') }} Select suggested</button>
   </div>
+  {% if not eligible_count %}
+  <p class="pad" id="no-suggestions">{{ 'Correct the eligibility rules and save the draft, or select students manually.' if rules.state in ['missing','unsupported'] else 'No eligible students in this view. Check the filters and saved criteria.' }}</p>
+  {% endif %}
   <div class="recipient-save toolbar" data-outside="{{ selected_ids|length - selected_in_view }}">
     <div aria-live="polite"><strong><span id="visible-count">{{ selected_in_view }}</span> selected in view</strong> · <span id="total-count">{{ selected_ids|length }}</span> total <span class="badge warning" hidden>Unsaved</span></div>
     <button class="button primary" type="submit">{{ icon('save') }} Save recipient choices</button>

@@ -10,6 +10,18 @@ a.record:hover { text-decoration:none; background:var(--subtle) }
 .timeline article::before { content:""; position:absolute; top:3px; left:-5px; width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px var(--wash) }
 .timeline p { font-size:13px; margin:5px 0 }
 .settings { max-width:860px }
+.settings select { max-width:100%; width:auto; margin-left:auto }
+.settings label.record { display:flex; flex-wrap:wrap; justify-content:space-between }
+#pref-status:empty { display:none }
+[data-layout=cards] .management { display:block }
+[data-layout=cards] .management thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+[data-layout=cards] .management tbody { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr)); gap:14px; padding:0 var(--pad) var(--pad) }
+[data-layout=cards] .management tr { display:flex; flex-direction:column; gap:10px; border:1px solid var(--line); border-radius:10px; padding:16px }
+[data-layout=cards] .management td { display:block; width:auto; padding:0; border:0 }
+[data-layout=cards] .management td[data-label] { display:flex; justify-content:space-between; gap:10px }
+[data-layout=cards] .management td[data-label]::before { content:attr(data-label); color:var(--muted) }
+[data-layout=cards] .management td:first-child { flex:1 }
+[data-layout=cards] .management .actions { justify-content:space-between }
 
 /* Directory and management tables */
 .filters,.filter-panel .actions { display:flex }
