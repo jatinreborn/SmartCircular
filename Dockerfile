@@ -19,5 +19,5 @@ COPY . .
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "python -m flask --app run db upgrade -d migrations/phase3c && python scripts/seed.py && python scripts/secure_demo.py && exec waitress-serve --listen=0.0.0.0:${PORT:-10000} run:app"]
+CMD ["sh", "-c", "test -n \"$DEMO_ADMIN_PASSWORD\" && test -n \"$DEMO_STUDENT_PASSWORD\" && python -m flask --app run db upgrade -d migrations/phase3c && python scripts/seed.py --deployment && exec waitress-serve --listen=\"0.0.0.0:${PORT:-10000}\" run:app"]
 

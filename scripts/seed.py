@@ -1,7 +1,9 @@
 """Idempotently create 200 fictional student profiles and demo circulars."""
 from __future__ import annotations
 
+import os
 import sys
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
@@ -48,36 +50,75 @@ def build_student_records():
     return records
 
 
-def create_demo_data() -> None:
+def _demo_passwords(deployment):
+    defaults = {"admin": "Admin@123", "student": "Student@123"}
+    passwords = {}
+    for role, fallback in defaults.items():
+        key = f"DEMO_{role.upper()}_PASSWORD"
+        value = os.environ.get(key, "" if deployment else fallback)
+        if not value.strip() or (deployment and value in defaults.values()):
+            raise SystemExit(f"Configure a non-empty, non-default {key} before deployment.")
+        passwords[role] = value
+    return passwords
+
+
+def _shared_hash(accounts, password):
+    # Each demo role shares one credential. Verify once and converge legacy hashes
+    # in the seed transaction before the public server starts.
+    accounts = list(accounts)
+    hashes = Counter(account.password_hash for account in accounts)
+    common = hashes.most_common(1)[0][0] if hashes else None
+    representative = User(password_hash=common)
+    if not representative.password_hash or not representative.check_password(password):
+        representative.set_password(password)
+    return representative.password_hash
+
+
+def create_demo_data(*, deployment=False) -> None:
     app = create_app()
     with app.app_context():
         db.create_all()
-        admin = User.query.filter_by(email="admin@smartcircular.demo").first()
+        passwords = _demo_passwords(deployment)
+        users = {user.email: user for user in User.query.all()}
+        profiles = {profile.user_id: profile for profile in StudentProfile.query.all()}
+        admin = users.get("admin@smartcircular.demo")
         if not admin:
             admin = User(email="admin@smartcircular.demo", role="admin")
-            admin.set_password("Admin@123")
             db.session.add(admin)
+        if deployment or not admin.password_hash:
+            admin.password_hash = _shared_hash([admin], passwords["admin"])
+        student_hash = None
+        if deployment:
+            student_hash = _shared_hash((u for u in users.values() if u.role == "student"), passwords["student"])
+            # Preserve the deployment's previous role-wide credential policy.
+            for account in users.values():
+                if account.role == "admin":
+                    account.password_hash = admin.password_hash
+                elif account.role == "student":
+                    account.password_hash = student_hash
         db.session.flush()
 
         # Update earlier synthetic seed accounts in place, then add the remaining profiles.
         for record in build_student_records():
             email = record["email"]
-            user = User.query.filter_by(email=email).first()
+            user = users.get(email)
             if user is None:
                 legacy_email = f"student{record['index']:02d}@smartcircular.demo"
-                user = User.query.filter_by(email=legacy_email).first()
+                user = users.get(legacy_email)
                 if user is not None:
                     user.email = email
             if user is None:
                 user = User(email=email, role="student")
-                user.set_password("Student@123")
                 db.session.add(user)
-                db.session.flush()
             user.role = "student"
-            profile = StudentProfile.query.filter_by(user_id=user.id).first()
+            if deployment or not user.password_hash:
+                if student_hash is None:
+                    student_hash = _shared_hash([], passwords["student"])
+                user.password_hash = student_hash
+            profile = profiles.get(user.id)
             if profile is None:
                 profile = StudentProfile(
-                    user_id=user.id, full_name=record["name"], usn=record["usn"],
+                    user=user, full_name=record["name"], usn=record["usn"],
                     branch=record["branch"], semester=record["semester"],
                     section=record["section"], academic_year=record["academic_year"],
                     cgpa=record["cgpa"],
@@ -109,8 +150,6 @@ def create_demo_data() -> None:
             _create_draft_example(admin)
         db.session.commit()
         print(f"Demo data is ready: {StudentProfile.query.count()} student profiles.")
-        print("Admin: admin@smartcircular.demo / Admin@123")
-        print("Student: student001@smartcircular.demo / Student@123")
 
 
 def _write_demo_file(name: str, body: str) -> str:
@@ -260,4 +299,4 @@ All branches may register for the event. Registration closes on 20 April 2027. S
 
 
 if __name__ == "__main__":
-    create_demo_data()
+    create_demo_data(deployment="--deployment" in sys.argv)
