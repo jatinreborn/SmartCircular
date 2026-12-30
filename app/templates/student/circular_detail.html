@@ -19,6 +19,9 @@
     <section>
       <div class="actions">
         {% if circular.published_at %}<span class="muted">Published {{ (circular.published_at|india_time).strftime('%d %b %Y') }}</span>{% endif %}
+        {% if circular.signature and circular.signature.decision %}
+        <span class="badge neutral">Signature {{ circular.signature.decision }} · Admin reviewed</span>
+        {% endif %}
         {% if notice.deadline and not notice.expired %}<span class="badge blue">{{ icon('calendar') }} Final deadline · {{ notice.deadline.strftime('%d %b %Y') }}</span>{% endif %}
       </div>
       <h1>{{ circular.title }}</h1>

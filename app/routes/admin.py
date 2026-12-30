@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import defer, joinedload
@@ -18,10 +18,11 @@ from ..authz import admin_required
 from ..extensions import db
 from ..models import (AuditLog, Circular, CircularAction, CircularDeadline,
                       CircularDocumentRequirement, CircularEligibility,
-                      CircularRecipient, Revision, StudentProfile, User, utc_timestamp)
+                      CircularRecipient, Revision, SignatureReview, StudentProfile, User, utc_timestamp)
 from ..services.circular_service import (DRAFTS, SELECTED, archive_circular, audit, draft_version,
                                         edit_actions, publication_issues, publish_circular)
 from ..services.document_processor import DocumentProcessingError, extract_document
+from ..services.signatures import detect_signature
 from ..services.information_extractor import extract_candidates, review_type
 from ..services.academic import SEM_WARNING, valid_range
 from ..services.matching import (candidate_eligibility, criteria_key, rules_for,
@@ -155,6 +156,7 @@ def upload_circular():
         flash(str(exc), "danger")
         return redirect(url_for("admin.review_circular", circular_id=circular.id))
     candidates = extract_candidates(extraction.text)
+    finding = detect_signature(destination, extraction, current_app.config["TESSERACT_CMD"]) if extension != "txt" else None
     title = request.form.get("title", "").strip() or candidates.title or filename
     circular = Circular(title=title, original_filename=filename, stored_file_path=storage_name, source_type=extraction.source_type,
                         content_hash=digest, extracted_text=extraction.text, processing_status="TEXT_EXTRACTED",
@@ -165,6 +167,9 @@ def upload_circular():
         circular.revision = Revision(previous_id=previous.id)
         audit(current_user.id, "revision_created", "circular", circular.id, f"Revision of #{previous.id}")
     _store_candidates(circular, candidates)
+    if finding:
+        circular.signature = SignatureReview(result=finding.result, evidence=finding.evidence,
+                                             authority=finding.authority, preview=finding.preview)
     try:
         analysis, mode = analyze_circular(extraction.text, candidates)
     except AIAnalysisError as exc:
@@ -251,6 +256,15 @@ def review_circular(circular_id: int):
             for recipient in circular.recipients:
                 if recipient.matching_status in SELECTED:
                     recipient.matching_status = "selected_stale"
+        decision = request.form.get("signature_decision")
+        if decision:
+            if decision not in {"present", "absent", "unclear"}:
+                abort(400)
+            if circular.signature is None:
+                circular.signature = SignatureReview()
+            if circular.signature.decision != decision:
+                circular.signature.decision = decision
+                audit(current_user.id, "signature_reviewed", "circular", circular.id, decision)
         circular.reviewed_at = utc_timestamp()
         circular.processing_status = "PENDING_REVIEW"
         audit(current_user.id, "review_saved", "circular", circular.id)
@@ -506,6 +520,15 @@ def delete_circular(circular_id: int):
 
     flash("Circular permanently deleted. Related student tasks were also removed.", "success")
     return redirect(url_for("admin.circulars"))
+
+
+@admin_bp.get("/circulars/<int:circular_id>/signature-preview")
+@admin_required
+def signature_preview(circular_id):
+    review = db.get_or_404(SignatureReview, circular_id)
+    if not review.preview:
+        abort(404)
+    return Response(review.preview, mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @admin_bp.get("/circulars/<int:circular_id>/original")

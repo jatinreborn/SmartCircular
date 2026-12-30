@@ -85,6 +85,32 @@
           <label>Title<input name="title" maxlength="255" value="{{ circular.title }}" required></label>
           <label>Student-facing summary<textarea name="summary" rows="4" required>{{ circular.generated_summary or '' }}</textarea></label>
           <label>Detailed explanation<textarea name="detailed_summary" rows="5">{{ circular.detailed_summary or '' }}</textarea></label>
+          {% set signature = circular.signature %}
+          <h2>{{ icon('edit') }} Signature Verification</h2>
+          <div class="stack signature-review">
+            <div class="inline">
+              <span class="badge neutral">{{ signature.result if signature else 'Manual review required' }}</span>
+              {% if signature and signature.authority %}<strong>{{ signature.authority }}</strong>{% endif %}
+            </div>
+            <p>{{ signature.evidence if signature and signature.evidence else 'No automatic check recorded. Inspect the original circular.' }}</p>
+            {% if signature and signature.preview %}
+            <img loading="lazy" src="{{ url_for('admin.signature_preview', circular_id=circular.id) }}" alt="Cropped area inspected for handwriting">
+            {% endif %}
+            <small>Presence only. Signer identity and authenticity are outside this check.</small>
+            {% if published %}
+            <p>Administrator review · {{ signature.decision|title if signature and signature.decision else 'Unreviewed' }}</p>
+            {% else %}
+            <label>After inspecting the original, is a signature visible?
+              <select name="signature_decision">
+                {% if not signature or not signature.decision %}<option value="">Unreviewed</option>{% endif %}
+                {% for value in ['present','absent','unclear'] %}
+                <option value="{{ value }}" {% if signature and signature.decision==value %}selected{% endif %}>{{ value|title }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <small>Optional. Save the draft to record your decision.</small>
+            {% endif %}
+          </div>
           {% include 'admin/_criteria.html' %}
           <h2 id="checklist">{{ icon('tasks') }} Checklist</h2>
           <label>Required documents <small>One per line</small><textarea name="documents" rows="3">{{ circular.document_requirements|map(attribute='document_name')|join('\n') }}</textarea></label>

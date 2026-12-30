@@ -223,6 +223,53 @@ def submit(client, path, data, token=None):
     return client.post(BASE+path, data={"draft_version":token, **data})
 
 
+@pytest.mark.parametrize("decision", ["present", "absent", "unclear", None, "failure"])
+def test_signature_review_workflow(staff, monkeypatch, decision):
+    import pymupdf
+    from app.models import AuditLog
+    from app.services import signatures
+
+    def fail(*args):
+        raise RuntimeError("Unable to render page")
+
+    if decision == "failure":
+        monkeypatch.setattr(signatures, "_pdf", fail)
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((40, 70), "A research workshop for computer science students.")
+        page.insert_text((380, 700), "Principal")
+        page.draw_polyline([(330, 670), (356, 632), (362, 671), (390, 640),
+                            (382, 672), (417, 646), (432, 666), (465, 650)], width=2)
+        data = {"document": (BytesIO(pdf.tobytes()), "workshop.pdf")}
+    assert staff.post("/admin/circulars/upload", data=data).status_code == 302
+    circular = Circular.query.one()
+    review = staff.get(BASE + "/review").text
+    assert "Signature Verification" in review and "Unreviewed" in review
+    preview = BASE + "/signature-preview"
+    if decision == "failure":
+        assert signatures.MANUAL in review and staff.get(preview).status_code == 404
+        decision = None
+    else:
+        assert signatures.LIKELY in review and "Principal" in review
+        response = staff.get(preview)
+        assert response.mimetype == "image/jpeg" and response.cache_control.no_store
+    submit(staff, "/review", dict(REVIEW, signature_decision=decision or ""))
+    assert circular.signature.decision == decision and not circular.published_at
+    logs = AuditLog.query.filter_by(action="signature_reviewed").all()
+    assert [(row.user_id, row.entity_id, row.details) for row in logs] == (
+        [(1, circular.id, decision)] if decision else [])
+    submit(staff, "/recipients", {"student_ids": "1"})
+    submit(staff, "/publish", {"approve": "yes"})
+    assert circular.published_at
+    as_user(staff, 2)
+    assert staff.get(preview).status_code == 403
+    detail = staff.get("/student/circulars/1")
+    assert detail.status_code == 200 and signatures.LIKELY not in detail.text
+    assert ("Admin reviewed" in detail.text) == bool(decision)
+    if decision:
+        assert f"Signature {decision}" in detail.text
+
+
 def test_stale_review_and_filtered_reconfirmation(staff):
     c = upload(staff, "Research awards for CSE students.")
     submit(staff, "/review", REVIEW)

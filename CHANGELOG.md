@@ -4,6 +4,8 @@ All notable implementation changes should be recorded here.
 
 ## Unreleased
 
+- Added advisory signature presence checks, private preview crops and audited administrator decisions. Existing notices start unreviewed. Upgrade with `python -m flask --app run db upgrade -d migrations/phase3c`.
+
 - Fixed OCR semester matching and reference-header dates, added individual date verification, browser preferences and clearer student import labels.
 
 ### Phase 3D — Extraction accuracy and review reliability

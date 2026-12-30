@@ -85,6 +85,17 @@ class Circular(TimestampMixin, db.Model):
     document_requirements = db.relationship("CircularDocumentRequirement", back_populates="circular", cascade="all, delete-orphan")
     actions = db.relationship("CircularAction", back_populates="circular", cascade="all, delete-orphan", order_by="CircularAction.sort_order")
     recipients = db.relationship("CircularRecipient", back_populates="circular", cascade="all, delete-orphan")
+    signature = db.relationship("SignatureReview", uselist=False, cascade="all, delete-orphan")
+
+
+class SignatureReview(db.Model):
+    __tablename__ = "signature_reviews"
+    circular_id = db.Column(db.Integer, db.ForeignKey("circulars.id", ondelete="CASCADE"), primary_key=True)
+    result = db.Column(db.String(40), nullable=False, default="Manual review required")
+    evidence = db.Column(db.Text)
+    authority = db.Column(db.String(60))
+    preview = db.deferred(db.Column(db.LargeBinary))
+    decision = db.Column(db.String(10))
 
 
 class CircularEligibility(db.Model):

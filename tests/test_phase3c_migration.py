@@ -14,7 +14,7 @@ def test_additive_upgrade(tmp_path, populated):
     app = create_app(Local)
     with app.app_context():
         if populated:
-            new = {"recipient_engagement", "notification_reads", "circular_revisions"}
+            new = {"recipient_engagement", "notification_reads", "circular_revisions", "signature_reviews"}
             db.metadata.create_all(db.engine, tables=[t for t in db.metadata.sorted_tables if t.name not in new])
             with db.engine.begin() as conn:
                 for sql in [
@@ -37,6 +37,9 @@ def test_additive_upgrade(tmp_path, populated):
                 assert "db upgrade -d migrations/phase3c" in response.text
                 assert "Traceback" not in response.text
             assert new.isdisjoint(inspect(db.engine).get_table_names())
+        if populated:
+            upgrade(directory="migrations/phase3c", revision="phase3c_01")
+            assert "signature_reviews" not in inspect(db.engine).get_table_names()
         for _ in range(2):
             upgrade(directory="migrations/phase3c")
         assert app.test_client().get("/health").json == {"status": "ok"}
@@ -46,6 +49,7 @@ def test_additive_upgrade(tmp_path, populated):
                 assert conn.exec_driver_sql("SELECT * FROM alembic_version").scalar() == "local_baseline"
                 assert conn.exec_driver_sql("SELECT completed_at FROM student_tasks WHERE id=5").scalar() == "2026-01-01"
                 assert conn.exec_driver_sql("SELECT matching_status FROM circular_recipients WHERE id=4").scalar() == "selected"
+                assert conn.exec_driver_sql("SELECT COUNT(*) FROM signature_reviews").scalar() == 0
 
 
 
@@ -79,7 +83,7 @@ def test_migration_cli(tmp_path):
         assert result.exit_code == 0, result.output
     # Alembic writes its status to its own stream. Verify the persisted revision directly.
     with app.app_context(), db.engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT version_num FROM smartcircular_phase3c_version").scalars().all() == ["phase3c_01"]
+        assert conn.exec_driver_sql("SELECT version_num FROM smartcircular_phase3c_version").scalars().all() == ["phase3c_02"]
         assert set(db.metadata.tables) <= set(inspect(conn).get_table_names())
 
 
@@ -96,7 +100,7 @@ def test_mysql_schema_sql_compiles():
     engine = create_mock_engine("mysql+pymysql://", capture)
     db.metadata.create_all(engine, checkfirst=False)
     ddl = "\n".join(statements)
-    for table in ("recipient_engagement", "notification_reads", "circular_revisions"):
+    for table in ("recipient_engagement", "notification_reads", "circular_revisions", "signature_reviews"):
         assert f"CREATE TABLE {table}" in ddl
     assert "FOREIGN KEY(previous_id) REFERENCES circulars (id)" in ddl
     assert "PRIMARY KEY (recipient_id, event_key)" in ddl

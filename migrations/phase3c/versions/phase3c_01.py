@@ -15,7 +15,8 @@ def upgrade():
     if not names:
         db.metadata.create_all(bind)
         return
-    additions = {"recipient_engagement", "notification_reads", "circular_revisions"}
+    # Live metadata also includes optional tables added by later revisions.
+    additions = {"recipient_engagement", "notification_reads", "circular_revisions", "signature_reviews"}
     for table in db.metadata.sorted_tables:
         if table.name in additions and table.name not in names:
             continue

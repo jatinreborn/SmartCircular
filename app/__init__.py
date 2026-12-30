@@ -52,7 +52,7 @@ def create_app(config_object: type[Config] = Config) -> Flask:
             "Then run these commands from the project root with the virtual environment active:\n"
             "python -m flask --app run db upgrade -d migrations/phase3c\n"
             "python -m flask --app run db current -d migrations/phase3c\n"
-            "Confirm phase3c_01 (head) and restart the server."
+            "Confirm phase3c_02 (head) and restart the server."
         )
         return app.response_class(message, status=503, mimetype="text/plain",
                                   headers={"Cache-Control": "no-store"})

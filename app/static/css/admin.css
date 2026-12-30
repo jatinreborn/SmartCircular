@@ -92,6 +92,8 @@ tr.is-selected { background:var(--wash) }
 .editor :is(h2,section):target { scroll-margin-top:154px }
 .editor :is(input,textarea,select,button,summary),.recipient-panel input { scroll-margin-top:175px }
 .editor .notice { font-size:13px }
+.signature-review { gap:8px }
+.signature-review img { align-self:flex-start; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px }
 .editor .link { color:var(--accent); min-height:36px; font-weight:600 }
 .editor fieldset { padding:0; border:0 }
 .editor legend { padding:0 }
